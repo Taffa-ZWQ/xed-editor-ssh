@@ -70,5 +70,5 @@ public class EditorSession(public val file: FileSource) {
         diskStamp = file.lastModified()
     }
 
-    private fun readInitialText(): String = if (file.exists() && !file.isDirectory) file.readText() else ""
+    private fun readInitialText(): String = if (file.exists() && !file.isDirectory()) file.readText() else ""
 }
