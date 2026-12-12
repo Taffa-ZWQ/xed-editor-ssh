@@ -21,7 +21,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -169,11 +168,11 @@ private fun SidebarRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (isDirectory) {
-            Icon(
-                imageVector = Icons.Filled.Folder,
-                contentDescription = null,
-                tint = palette.textMuted,
-                modifier = Modifier.size(14.dp),
+            Text(
+                text = "\u25B8",
+                color = palette.textMuted,
+                fontSize = 10.sp,
+                modifier = Modifier.width(20.dp),
             )
             Spacer(Modifier.width(6.dp))
         } else {
