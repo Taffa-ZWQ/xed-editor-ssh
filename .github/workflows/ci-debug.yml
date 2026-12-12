@@ -10,6 +10,8 @@ jobs:
   build:
     name: Assemble community debug
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
 
     steps:
       - name: Checkout
@@ -30,6 +32,9 @@ jobs:
 
       - name: Accept Android SDK licenses
         run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses || true
+
+      - name: Test editor-core
+        run: ./gradlew :editor-core:test --no-daemon --stacktrace
 
       - name: Build debug APK
         run: ./gradlew assembleCommunityDebug --no-daemon --stacktrace
