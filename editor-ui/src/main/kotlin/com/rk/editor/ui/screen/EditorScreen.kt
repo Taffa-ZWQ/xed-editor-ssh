@@ -386,6 +386,7 @@ private fun CodeSurface(
         var lastStyle by remember { mutableStateOf(CodeStyleKey.of(settings)) }
         var editorRef by remember { mutableStateOf<CodeEditor?>(null) }
         var appliedScope by remember { mutableStateOf<String?>(null) }
+        var appliedDark by remember { mutableStateOf<Boolean?>(null) }
 
         AndroidView(
             modifier = modifier,
@@ -415,30 +416,31 @@ private fun CodeSurface(
             },
         )
 
-        LaunchedEffect(themeDark) {
-            val dark = themeDark
-            withContext(Dispatchers.IO) { TextMateSupport.ensureLoaded(context) }
-            TextMateSupport.applyTheme(dark)
-        }
-
-        LaunchedEffect(editorRef, scope) {
+        LaunchedEffect(editorRef, scope, themeDark) {
             val editor = editorRef ?: return@LaunchedEffect
             val target = scope ?: return@LaunchedEffect
-            if (appliedScope == target) return@LaunchedEffect
+            if (appliedScope == target && appliedDark == themeDark) return@LaunchedEffect
 
-            val language =
+            val prepared =
                 withContext(Dispatchers.IO) {
-                    if (TextMateSupport.ensureLoaded(context)) TextMateSupport.createLanguage(target) else null
-                }
+                    if (!TextMateSupport.ensureLoaded(context)) {
+                        null
+                    } else {
+                        TextMateSupport.applyTheme(themeDark)?.let { theme ->
+                            TextMateSupport.createLanguage(target)?.let { language -> theme to language }
+                        }
+                    }
+                } ?: return@LaunchedEffect
 
-            if (language != null) {
-                editor.setEditorLanguage(language)
-                appliedScope = target
-            }
+            // Token colours resolve through the scheme, so hand it the very theme the language was built with.
+            scheme.setTextMateTheme(prepared.first)
+            editor.setEditorLanguage(prepared.second)
+            appliedScope = target
+            appliedDark = themeDark
+            editor.invalidate()
         }
     }
 }
-
 @Composable
 private fun EmptyState(palette: EditorPalette) {
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {

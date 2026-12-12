@@ -9,13 +9,14 @@ import io.github.rosemoe.sora.langs.textmate.registry.ThemeRegistry
 import io.github.rosemoe.sora.langs.textmate.registry.model.ThemeModel
 import io.github.rosemoe.sora.langs.textmate.registry.provider.AssetsFileResolver
 import java.io.ByteArrayInputStream
+import org.eclipse.tm4e.core.internal.theme.Theme
 import org.eclipse.tm4e.core.registry.IThemeSource
 
 /**
  * Lazily wires up TextMate grammars and themes from `assets/textmate`.
  *
- * [ensureLoaded] performs file IO and regex compilation, so it must run on a background thread. [applyTheme] and
- * [createLanguage] are safe to call once it has completed. Every failure degrades to plain text instead of crashing.
+ * [ensureLoaded] performs file IO and regex compilation, so it must run on a background thread. Every failure degrades to
+ * plain text instead of crashing.
  */
 internal object TextMateSupport {
     private const val GRAMMAR_INDEX: String = "textmate/languages.json"
@@ -52,11 +53,16 @@ internal object TextMateSupport {
         }
     }
 
-    /** Switches the TextMate theme used for token colours. No-op before [ensureLoaded] succeeds. */
-    fun applyTheme(dark: Boolean): Unit {
-        if (!loaded) return
-        val model = if (dark) darkTheme else lightTheme ?: return
+    /**
+     * Makes [dark] the active TextMate theme and returns it.
+     *
+     * The returned [Theme] is what token colours are resolved against, so callers must hand it to their colour scheme.
+     */
+    fun applyTheme(dark: Boolean): Theme? {
+        if (!loaded) return null
+        val model = if (dark) darkTheme else lightTheme ?: return null
         runCatching { ThemeRegistry.getInstance().setTheme(model) }
+        return runCatching { model.theme }.getOrNull()
     }
 
     /** Builds a language for [scope], or null when the grammar is missing. */
