@@ -294,6 +294,13 @@ fun SettingsTerminalScreen(overrideNavController: NavController? = null) {
 
         PreferenceGroup(heading = stringResource(strings.other)) {
             NextScreenCard(
+                label = stringResource(strings.package_manager),
+                description = stringResource(strings.package_manager_desc),
+                navController = overrideNavController ?: settingsNavController.get(),
+                route = SettingsRoutes.TerminalPackages,
+            )
+
+            NextScreenCard(
                 label = stringResource(strings.change_extra_keys),
                 description = stringResource(strings.change_extra_keys_desc),
                 navController = overrideNavController ?: settingsNavController.get(),

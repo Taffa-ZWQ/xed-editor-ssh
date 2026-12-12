@@ -1071,4 +1071,26 @@
     <string name="ssh_path_required">Remote path is required</string>
     <string name="ssh_saved">Connection saved</string>
     <string name="ssh_deleted">Connection deleted</string>
+
+    <!--Terminal package manager-->
+    <string name="package_manager">Package manager</string>
+    <string name="package_manager_desc">Install language toolchains and command line tools inside the terminal sandbox</string>
+    <string name="package_manager_tools">Developer tools</string>
+    <string name="package_manager_installed">Installed</string>
+    <string name="package_manager_not_installed">Not installed</string>
+    <string name="package_manager_install">Install</string>
+    <string name="package_manager_reinstall">Reinstall</string>
+    <string name="package_manager_terminal_required">Set up the terminal first, then come back to install packages</string>
+    <string name="package_manager_rust">Rust</string>
+    <string name="package_manager_rust_desc">rustc and cargo, installed with rustup (the official Rust installer)</string>
+    <string name="package_manager_node">Node.js</string>
+    <string name="package_manager_node_desc">Node.js LTS runtime with npm</string>
+    <string name="package_manager_python">Python 3</string>
+    <string name="package_manager_python_desc">Python 3 interpreter with pip and venv</string>
+    <string name="package_manager_git">Git</string>
+    <string name="package_manager_git_desc">Git version control</string>
+    <string name="package_manager_build_tools">C/C++ build tools</string>
+    <string name="package_manager_build_tools_desc">GCC, make and the rest of build-essential</string>
+    <string name="package_manager_cli">Terminal command</string>
+    <string name="package_manager_cli_desc">The same packages are available as xpkg install &lt;package&gt; in the terminal</string>
 </resources>

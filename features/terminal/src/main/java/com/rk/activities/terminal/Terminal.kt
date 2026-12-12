@@ -43,7 +43,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
-import com.rk.app.AppFlavour
 import com.rk.exec.isTerminalInstalled
 import com.rk.file.child
 import com.rk.file.localBinDir
@@ -63,7 +62,6 @@ import com.rk.terminal.changeSession
 import com.rk.terminal.getNextStage
 import com.rk.terminal.terminalView
 import com.rk.theme.XedTheme
-import com.rk.utils.dialogRes
 import com.rk.utils.errorDialog
 import com.rk.utils.getTempDir
 import com.rk.utils.logError
@@ -218,25 +216,23 @@ class Terminal : AppCompatActivity() {
         LaunchedEffect(Unit) {
             try {
                 val abi = Build.SUPPORTED_ABIS
-                val playStore = AppFlavour.current.isPlayStore
                 val installed = isTerminalInstalled()
 
-                // The Play Store flavour bundles a single arm64 rootfs. Reject other architectures
-                // up front with a clear message instead of failing later inside proot.
-                if (!installed && playStore && !abi.contains(BUNDLED_ROOTFS_ABI)) {
-                    dialogRes(
-                        activity = this@Terminal,
-                        title = strings.error.getString(),
-                        msg = strings.playstore_arm64_only.getString(),
-                        cancelable = false,
-                        onOk = { finish() },
-                    )
-                    return@LaunchedEffect
-                }
+                // The rootfs for arm64 devices ships inside the APK, so first run needs no network at all.
+                val bundledRootfsAsset =
+                    if (
+                        !installed &&
+                            abi.contains(BUNDLED_ROOTFS_ABI) &&
+                            assetExists(context, BUNDLED_ROOTFS_ASSET)
+                    ) {
+                        BUNDLED_ROOTFS_ASSET
+                    } else {
+                        null
+                    }
 
                 val filesToDownload = mutableListOf<DownloadFile>()
 
-                if (!installed && !playStore) {
+                if (!installed && bundledRootfsAsset == null) {
                     filesToDownload.add(
                         DownloadFile(
                             url =
@@ -253,9 +249,6 @@ class Terminal : AppCompatActivity() {
                         )
                     )
                 }
-
-                // Play Store builds copy the rootfs bundled in the APK; community builds download it.
-                val bundledRootfsAsset = if (!installed && playStore) BUNDLED_ROOTFS_ASSET else null
 
                 needsDownload =
                     bundledRootfsAsset != null || filesToDownload.any { file -> file.outputFile.exists().not() }
@@ -444,6 +437,10 @@ class Terminal : AppCompatActivity() {
             }
         }
     }
+
+    /** Returns true when [assetPath] is packaged inside the APK. */
+    private fun assetExists(context: Context, assetPath: String): Boolean =
+        runCatching { context.assets.open(assetPath).close() }.isSuccess
 
     /** Copies an asset bundled in the APK to [outputFile], reporting progress as it goes. */
     private suspend fun copyAsset(

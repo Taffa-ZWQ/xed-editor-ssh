@@ -7,12 +7,12 @@ const val ROOTFS_ARM64 = "$ROOTFS_BASE/ubuntu-base-24.04.3-base-arm64.tar.gz"
 const val ROOTFS_X64 = "$ROOTFS_BASE/ubuntu-base-24.04.3-base-amd64.tar.gz"
 
 /**
- * Rootfs bundled into the Play Store flavour, so no download is needed on first run.
+ * Rootfs bundled into the APK, so no download is needed on first run.
  *
- * The file lives in the app's `playstore` source set (`app/src/playstore/assets/`) so that only that flavour carries
- * the extra ~29 MB; the community build keeps downloading [ROOTFS_ARM64] instead.
+ * The file lives in `app/src/main/assets/` (~29 MB gzipped) and is shared by every flavour. Only arm64 devices use it;
+ * other ABIs (mostly emulators) fall back to downloading [ROOTFS_X64] or [ROOTFS_ARM].
  */
 const val BUNDLED_ROOTFS_ASSET = "arm64-v8a/ubuntu.rootfs"
 
-/** The only ABI the Play Store flavour ships a bundled rootfs for. */
+/** The only ABI the APK ships a bundled rootfs for. */
 const val BUNDLED_ROOTFS_ABI = "arm64-v8a"

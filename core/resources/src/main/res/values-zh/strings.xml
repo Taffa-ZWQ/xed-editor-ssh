@@ -1021,4 +1021,66 @@
     <string name="ai_provider_models">模型</string>
     <string name="ai_provider_models_hint">一些以英文逗号分隔的模型标识符。你也可以在模型选择器中输入任何标识符。</string>
     <string name="ai_provider_requires_key">需要 API 密钥</string>
+
+    <!--SSH-->
+    <string name="ssh">SSH</string>
+    <string name="ssh_desc">通过 SSH 访问远程工作区</string>
+    <string name="ssh_workspace">SSH 工作区</string>
+    <string name="ssh_workspace_desc">使用 SFTP 浏览并编辑远程服务器上的文件</string>
+    <string name="ssh_connections">连接</string>
+    <string name="ssh_new_connection">新建连接</string>
+    <string name="ssh_edit_connection">编辑连接</string>
+    <string name="ssh_delete_connection">删除连接</string>
+    <string name="ssh_delete_connection_confirm">确定要删除这个已保存的连接吗？</string>
+    <string name="ssh_name">名称</string>
+    <string name="ssh_host">主机</string>
+    <string name="ssh_port">端口</string>
+    <string name="ssh_username">用户名</string>
+    <string name="ssh_auth">认证方式</string>
+    <string name="ssh_auth_password">密码</string>
+    <string name="ssh_auth_key">私钥</string>
+    <string name="ssh_password">密码</string>
+    <string name="ssh_private_key">私钥</string>
+    <string name="ssh_private_key_hint">粘贴私钥内容（PEM 或 OpenSSH）</string>
+    <string name="ssh_passphrase">密钥口令</string>
+    <string name="ssh_passphrase_optional">密钥口令（可选）</string>
+    <string name="ssh_remote_path">远程路径</string>
+    <string name="ssh_select_connection">选择一个连接</string>
+    <string name="ssh_no_connections">还没有保存的连接</string>
+    <string name="ssh_connect">连接</string>
+    <string name="ssh_connecting">正在连接…</string>
+    <string name="ssh_connection_failed">连接失败</string>
+    <string name="ssh_terminal">SSH 终端</string>
+    <string name="ssh_open_terminal">打开 SSH 终端</string>
+    <string name="ssh_invalid_port">端口无效</string>
+    <string name="ssh_host_required">请填写主机</string>
+    <string name="ssh_username_required">请填写用户名</string>
+    <string name="ssh_name_required">请填写名称</string>
+    <string name="ssh_password_required">请填写密码</string>
+    <string name="ssh_key_required">请填写私钥</string>
+    <string name="ssh_path_required">请填写远程路径</string>
+    <string name="ssh_saved">连接已保存</string>
+    <string name="ssh_deleted">连接已删除</string>
+
+    <!--Terminal package manager-->
+    <string name="package_manager">包管理器</string>
+    <string name="package_manager_desc">在终端沙箱中安装语言工具链和命令行工具</string>
+    <string name="package_manager_tools">开发工具</string>
+    <string name="package_manager_installed">已安装</string>
+    <string name="package_manager_not_installed">未安装</string>
+    <string name="package_manager_install">安装</string>
+    <string name="package_manager_reinstall">重新安装</string>
+    <string name="package_manager_terminal_required">请先完成终端初始化，再回来安装软件包</string>
+    <string name="package_manager_rust">Rust</string>
+    <string name="package_manager_rust_desc">rustc 与 cargo，使用官方 rustup 安装</string>
+    <string name="package_manager_node">Node.js</string>
+    <string name="package_manager_node_desc">Node.js LTS 运行时及 npm</string>
+    <string name="package_manager_python">Python 3</string>
+    <string name="package_manager_python_desc">Python 3 解释器及 pip、venv</string>
+    <string name="package_manager_git">Git</string>
+    <string name="package_manager_git_desc">Git 版本控制</string>
+    <string name="package_manager_build_tools">C/C++ 编译工具链</string>
+    <string name="package_manager_build_tools_desc">GCC、make 等 build-essential 组件</string>
+    <string name="package_manager_cli">终端命令</string>
+    <string name="package_manager_cli_desc">也可以在终端中用 xpkg install &lt;包名&gt; 安装同样的软件包</string>
 </resources>

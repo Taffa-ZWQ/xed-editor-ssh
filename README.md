@@ -87,12 +87,11 @@ if (AppFlavour.current.bundlesExtensions && FeatureRegistry.isEnabled("enable_ex
 Unknown or uninitialized flavours fall back to `AppFlavour.COMMUNITY`, so previews and unit tests
 still work.
 
-### Bundled terminal rootfs (playstore)
+### Bundled terminal rootfs
 
-The `playstore` flavour bundles the arm64 Ubuntu rootfs at
-`app/src/playstore/assets/arm64-v8a/ubuntu.rootfs`, so the terminal sets up without downloading it.
-That flavour therefore supports `arm64-v8a` devices only and shows an error dialog on other ABIs; the
-`community` flavour keeps downloading the matching rootfs from the network.
+Every flavour ships the arm64 Ubuntu rootfs at `app/src/main/assets/arm64-v8a/ubuntu.rootfs`, so the
+terminal sets up on arm64 devices without downloading anything. Other ABIs (mostly emulators) keep
+downloading the matching rootfs from the network.
 
 Choose one of the following build methods.
 
