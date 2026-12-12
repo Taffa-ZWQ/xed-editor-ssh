@@ -3,25 +3,27 @@ package com.rk.editor.ui.screen
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
-
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -38,13 +40,16 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -59,11 +64,18 @@ import com.rk.editor.ui.theme.EditorThemes
 import com.rk.editor.ui.theme.SoraColorScheme
 import io.github.rosemoe.sora.widget.CodeEditor
 
-/** Width of the explorer pane; deliberately narrow so the code surface keeps most of a phone screen. */
-private val SIDEBAR_WIDTH = 150.dp
+private const val SIDEBAR_DEFAULT_DP = 150f
+private const val SIDEBAR_MIN_DP = 96f
+private const val SIDEBAR_MAX_DP = 300f
+
+/** Touch target of the drag handle; the visible line stays 1dp wide. */
+private val HANDLE_WIDTH = 6.dp
 
 /**
- * VS Code style editor shell: collapsible explorer on the left, tab strip above the code surface, status bar below.
+ * VS Code style editor shell.
+ *
+ * The explorer can be collapsed with the menu button in the tab strip and resized by dragging the divider between the
+ * explorer and the code surface.
  */
 @Composable
 public fun EditorScreen(
@@ -76,6 +88,7 @@ public fun EditorScreen(
     val theme = EditorThemes.resolve(state.themeId)
     val palette = theme.palette
     val view = LocalView.current
+    val density = LocalDensity.current
 
     LaunchedEffect(theme.dark) {
         val activity = view.context.findActivity() ?: return@LaunchedEffect
@@ -90,7 +103,13 @@ public fun EditorScreen(
     val entries = remember(currentDir) { runCatching { currentDir.children() }.getOrDefault(emptyList()) }
 
     var editor by remember { mutableStateOf<CodeEditor?>(null) }
-    var showSidebar by remember { mutableStateOf(startWithSidebar) }
+    var showSidebar by rememberSaveable { mutableStateOf(startWithSidebar) }
+    var sidebarWidthDp by rememberSaveable { mutableStateOf(SIDEBAR_DEFAULT_DP) }
+
+    val resizeState = rememberDraggableState { delta ->
+        val deltaDp = with(density) { delta.toDp().value }
+        sidebarWidthDp = (sidebarWidthDp + deltaDp).coerceIn(SIDEBAR_MIN_DP, SIDEBAR_MAX_DP)
+    }
 
     Row(
         modifier =
@@ -101,6 +120,7 @@ public fun EditorScreen(
     ) {
         if (showSidebar) {
             Sidebar(
+                width = sidebarWidthDp.dp,
                 canGoUp = dirStack.size > 1,
                 entries = entries,
                 palette = palette,
@@ -109,6 +129,16 @@ public fun EditorScreen(
                 onOpen = { controller.open(it) },
             )
 
+            Box(
+                modifier =
+                    Modifier.fillMaxHeight()
+                        .width(HANDLE_WIDTH)
+                        .draggable(orientation = Orientation.Horizontal, state = resizeState),
+                contentAlignment = Alignment.Center,
+            ) {
+                Box(Modifier.fillMaxHeight().width(1.dp).background(palette.border))
+            }
+        } else {
             Box(Modifier.width(1.dp).fillMaxHeight().background(palette.border))
         }
 
@@ -153,6 +183,7 @@ public fun EditorScreen(
 
 @Composable
 private fun Sidebar(
+    width: Dp,
     canGoUp: Boolean,
     entries: List<FileSource>,
     palette: EditorPalette,
@@ -160,7 +191,7 @@ private fun Sidebar(
     onNavigate: (FileSource) -> Unit,
     onOpen: (FileSource) -> Unit,
 ) {
-    Column(Modifier.width(SIDEBAR_WIDTH).fillMaxHeight().background(palette.sidebar)) {
+    Column(Modifier.width(width).fillMaxHeight().background(palette.sidebar)) {
         Text(
             text = "EXPLORER",
             color = palette.textMuted,
