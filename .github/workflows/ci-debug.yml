@@ -36,6 +36,7 @@ jobs:
 
       - name: Upload APK
         if: always()
+        continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
           name: xed-editor-ssh-debug-apk
@@ -44,9 +45,14 @@ jobs:
 
       - name: Upload build reports
         if: failure()
+        continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
           name: build-reports
           path: |
             **/build/reports/**
           if-no-files-found: ignore
+
+      - name: Show produced APK
+        if: always()
+        run: ls -lh app/build/outputs/apk/community/debug/ || true

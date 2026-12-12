@@ -117,7 +117,7 @@ class SshFileObject(
         withContext(Dispatchers.IO) {
             runCatching {
                     SshSessionManager.withSftp(connectionId) { sftp ->
-                        sftp.put(ByteArrayInputStream(ByteArray(0)), path).close()
+                        sftp.put(ByteArrayInputStream(ByteArray(0)), path)
                     }
                 }
                 .isSuccess
@@ -254,7 +254,7 @@ class SshFileObject(
                 runCatching {
                         SshSessionManager.withSftp(connectionId) { sftp ->
                             if (createFile) {
-                                sftp.put(ByteArrayInputStream(ByteArray(0)), targetPath).close()
+                                sftp.put(ByteArrayInputStream(ByteArray(0)), targetPath)
                             } else {
                                 sftp.mkdir(targetPath)
                             }
@@ -320,7 +320,7 @@ class SshFileObject(
         withContext(Dispatchers.IO) {
             runCatching {
                     SshSessionManager.withSftp(connectionId) { sftp ->
-                        sftp.put(ByteArrayInputStream(content.toByteArray(charset)), path).close()
+                        sftp.put(ByteArrayInputStream(content.toByteArray(charset)), path)
                     }
                 }
                 .isSuccess
