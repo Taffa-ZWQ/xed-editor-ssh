@@ -1093,4 +1093,16 @@
     <string name="package_manager_build_tools_desc">GCC, make and the rest of build-essential</string>
     <string name="package_manager_cli">Terminal command</string>
     <string name="package_manager_cli_desc">The same packages are available as xpkg install &lt;package&gt; in the terminal</string>
+    <string name="package_manager_rust_android">Rust Android targets</string>
+    <string name="package_manager_rust_android_desc">Add the aarch64, armv7 and x86_64 Android targets to the Rust toolchain</string>
+    <string name="package_manager_custom">Install a specific package</string>
+    <string name="package_manager_custom_desc">Type any apt package name and install it in one tap</string>
+    <string name="package_manager_custom_hint">package name, e.g. clang</string>
+    <string name="package_manager_custom_invalid">Use only letters, digits, dots, dashes, plus or underscores</string>
+    <string name="package_manager_install_terminal">Install in terminal</string>
+    <string name="package_manager_installing">Installing…</string>
+    <string name="package_manager_install_done">Installation finished</string>
+    <string name="package_manager_install_failed">Installation failed</string>
+    <string name="package_manager_close">Close</string>
+    <string name="package_manager_cancel">Cancel</string>
 </resources>

@@ -10,9 +10,13 @@ source "$LOCAL/bin/utils"
 export PATH="$HOME/.cargo/bin:$PATH"
 export DEBIAN_FRONTEND=noninteractive
 
-PACKAGES="rust node python git build-tools"
+PACKAGES="rust rust-android node python git build-tools"
 
 rust_installed() { command_exists rustc && command_exists cargo; }
+rust_android_installed() {
+  rust_installed || return 1
+  rustup target list --installed 2>/dev/null | grep -qx 'aarch64-linux-android'
+}
 node_installed() { command_exists node; }
 python_installed() { command_exists python3; }
 git_installed() { command_exists git; }
@@ -21,6 +25,7 @@ build_tools_installed() { command_exists gcc && command_exists make; }
 is_installed() {
   case "$1" in
     rust) rust_installed ;;
+    rust-android) rust_android_installed ;;
     node) node_installed ;;
     python) python_installed ;;
     git) git_installed ;;
@@ -89,16 +94,24 @@ install_build_tools() {
   success "C/C++ build tools installed"
 }
 
+install_rust_android() {
+  install_rust || return 1
+  info "Adding Android Rust targets (aarch64, armv7, x86_64)..."
+  rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android || return 1
+  success "Android Rust targets installed"
+}
+
 install_package() {
   case "$1" in
     rust) install_rust ;;
+    rust-android) install_rust_android ;;
     node) install_node ;;
     python) install_python ;;
     git) install_git ;;
     build-tools) install_build_tools ;;
     *)
-      error "Unknown package: $1"
-      return 2
+      # Anything else is treated as a regular apt package, so `xpkg install clang` works.
+      apt_install "$1" || return 1
       ;;
   esac
 }
@@ -110,12 +123,13 @@ xpkg - install developer tools inside the Xed terminal sandbox
 Usage:
   xpkg list              Show packages and whether they are installed
   xpkg status            Print one "id=0|1" line per package (for scripts)
-  xpkg install <id>...   Install one or more packages
-  xpkg remove <id>...    Remove apt based packages
+  xpkg install <id|package>...   Install a managed tool or any apt package
+  xpkg remove <id|package>...    Remove a tool or apt package
 
 Packages: $PACKAGES
 
-Rust is installed with rustup, the official Rust installer.
+Rust is installed with rustup, the official Rust installer. Names that are not listed
+above are passed to apt, e.g. `xpkg install clang`.
 EOF
 }
 
@@ -157,11 +171,15 @@ case "$1" in
           info "Removing Rust..."
           rm -rf "$HOME/.cargo" "$HOME/.rustup"
           ;;
+        rust-android)
+          info "Removing Android Rust targets..."
+          rustup target remove aarch64-linux-android armv7-linux-androideabi x86_64-linux-android
+          ;;
         node) apt-get remove -y nodejs ;;
         python) apt-get remove -y python3 python3-pip python3-venv ;;
         git) apt-get remove -y git ;;
         build-tools) apt-get remove -y build-essential ;;
-        *) error "Unknown package: $package"; exit 2 ;;
+        *) apt-get remove -y "$package" ;;
       esac
     done
     ;;

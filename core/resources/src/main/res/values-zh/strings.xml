@@ -1083,4 +1083,16 @@
     <string name="package_manager_build_tools_desc">GCC、make 等 build-essential 组件</string>
     <string name="package_manager_cli">终端命令</string>
     <string name="package_manager_cli_desc">也可以在终端中用 xpkg install &lt;包名&gt; 安装同样的软件包</string>
+    <string name="package_manager_rust_android">Rust Android 编译目标</string>
+    <string name="package_manager_rust_android_desc">为 Rust 工具链添加 aarch64、armv7、x86_64 的 Android 编译目标</string>
+    <string name="package_manager_custom">安装指定软件包</string>
+    <string name="package_manager_custom_desc">输入任意 apt 包名，点一下即可安装</string>
+    <string name="package_manager_custom_hint">包名，例如 clang</string>
+    <string name="package_manager_custom_invalid">只能包含字母、数字、点、短横线、加号或下划线</string>
+    <string name="package_manager_install_terminal">在终端中安装</string>
+    <string name="package_manager_installing">正在安装…</string>
+    <string name="package_manager_install_done">安装完成</string>
+    <string name="package_manager_install_failed">安装失败</string>
+    <string name="package_manager_close">关闭</string>
+    <string name="package_manager_cancel">取消</string>
 </resources>
