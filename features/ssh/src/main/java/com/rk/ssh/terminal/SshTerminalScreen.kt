@@ -54,20 +54,18 @@ import com.termux.terminal.TerminalSession
 import com.termux.terminal.TextStyle
 import com.termux.view.TerminalView
 import java.lang.ref.WeakReference
-import java.util.Properties
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /**
  * A terminal bound to an SSH shell channel.
  *
- * The Termux [TerminalSession] is put into external IO mode: instead of forking a local pty, its input/output streams
- * are the SSH channel, and window size changes are forwarded with a `window-change` request.
+ * The Termux [TerminalSession] runs in external IO mode: instead of forking a local pty its streams are the SSH channel,
+ * and size changes are forwarded to the remote side as `window-change` requests.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SshTerminalScreen(connectionId: String, startPath: String? = null, onClose: () -> Unit) {
-    val context = LocalContext.current
     val theme = LocalThemeHolder.current
     val isDarkMode = isSystemInDarkTheme()
     val surfaceColor = MaterialTheme.colorScheme.surface.toArgb()
@@ -80,9 +78,17 @@ fun SshTerminalScreen(connectionId: String, startPath: String? = null, onClose: 
     var shell by remember { mutableStateOf<SshShell?>(null) }
     var session by remember { mutableStateOf<TerminalSession?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
+    var terminalViewRef by remember { mutableStateOf<TerminalView?>(null) }
 
     val latestSession = rememberUpdatedState(session)
     val latestShell = rememberUpdatedState(shell)
+
+    DisposableEffect(Unit) {
+        onDispose {
+            latestSession.value?.finishIfRunning()
+            latestShell.value?.close()
+        }
+    }
 
     LaunchedEffect(connectionId) {
         if (connection == null) {
@@ -111,11 +117,17 @@ fun SshTerminalScreen(connectionId: String, startPath: String? = null, onClose: 
         session = terminalSession
     }
 
-    DisposableEffect(Unit) {
-        onDispose {
-            latestSession.value?.finishIfRunning()
-            latestShell.value?.close()
-        }
+    // Attach the session to the view as soon as both exist.
+    LaunchedEffect(session, terminalViewRef) {
+        val view = terminalViewRef ?: return@LaunchedEffect
+        val terminalSession = session ?: return@LaunchedEffect
+        if (view.mTermSession === terminalSession) return@LaunchedEffect
+
+        val client = TerminalBackEnd()
+        terminalSession.updateTerminalSessionClient(client)
+        view.setTerminalViewClient(client)
+        view.attachSession(terminalSession)
+        view.post { view.requestFocus() }
     }
 
     Scaffold(
@@ -141,13 +153,24 @@ fun SshTerminalScreen(connectionId: String, startPath: String? = null, onClose: 
                         modifier = Modifier.padding(16.dp),
                     )
                 } else {
-                    SshTerminalView(
-                        session = session,
-                        theme = theme,
-                        isDarkMode = isDarkMode,
-                        surfaceColor = surfaceColor,
-                        onSurfaceColor = onSurfaceColor,
+                    AndroidView(
+                        factory = { ctx ->
+                            TerminalView(ctx, null).apply {
+                                terminalView = WeakReference(this)
+                                setTextSize(dpToPx(Settings.terminal_font_size.toFloat(), ctx))
+                                setTypeface(resolveTerminalTypeface(ctx))
+                                post {
+                                    keepScreenOn = true
+                                    isFocusableInTouchMode = true
+                                    requestFocus()
+                                }
+                                terminalViewRef = this
+                            }
+                        },
                         modifier = Modifier.fillMaxSize(),
+                        update = { view ->
+                            view.applySshColors(theme, isDarkMode, surfaceColor, onSurfaceColor)
+                        },
                     )
                 }
             }
@@ -180,8 +203,10 @@ fun SshTerminalScreen(connectionId: String, startPath: String? = null, onClose: 
                     },
                     modifier = Modifier.fillMaxWidth().height(56.dp),
                     update = { view ->
-                        val terminal = terminalView.get()?.mTermSession ?: return@AndroidView
-                        view.virtualKeysViewClient = VirtualKeysListener(terminal)
+                        val terminal = terminalView.get()?.mTermSession
+                        if (terminal != null) {
+                            view.virtualKeysViewClient = VirtualKeysListener(terminal)
+                        }
                     },
                 )
             }
@@ -189,52 +214,14 @@ fun SshTerminalScreen(connectionId: String, startPath: String? = null, onClose: 
     }
 }
 
-@Composable
-private fun SshTerminalView(
-    session: TerminalSession?,
-    theme: ThemeHolder,
-    isDarkMode: Boolean,
-    surfaceColor: Int,
-    onSurfaceColor: Int,
-    modifier: Modifier = Modifier,
-) {
-    AndroidView(
-        factory = { ctx ->
-            TerminalView(ctx, null).apply {
-                terminalView = WeakReference(this)
-                setTextSize(dpToPx(Settings.terminal_font_size.toFloat(), ctx))
-
-                val fontPath = Settings.terminal_font_path
-                val typeface: Typeface? =
-                    if (fontPath.isNotEmpty()) {
-                        FontCache.getTypeface(ctx, fontPath, Settings.is_terminal_font_asset)
-                            ?: FontCache.getTypeface(ctx, DEFAULT_TERMINAL_FONT_PATH, true)
-                    } else {
-                        FontCache.getTypeface(ctx, DEFAULT_TERMINAL_FONT_PATH, true)
-                    }
-                typeface?.let { setTypeface(it) }
-
-                post {
-                    keepScreenOn = true
-                    isFocusableInTouchMode = true
-                    requestFocus()
-                }
-            }
-        },
-        modifier = modifier,
-        update = { view ->
-            view.applySshColors(theme, isDarkMode, surfaceColor, onSurfaceColor)
-
-            val terminalSession = session ?: return@AndroidView
-            if (view.mTermSession === terminalSession) return@AndroidView
-
-            val client = TerminalBackEnd()
-            terminalSession.updateTerminalSessionClient(client)
-            view.setTerminalViewClient(client)
-            view.attachSession(terminalSession)
-            view.post { view.requestFocus() }
-        },
-    )
+private fun resolveTerminalTypeface(context: android.content.Context): Typeface? {
+    val fontPath = Settings.terminal_font_path
+    return if (fontPath.isNotEmpty()) {
+        FontCache.getTypeface(context, fontPath, Settings.is_terminal_font_asset)
+            ?: FontCache.getTypeface(context, DEFAULT_TERMINAL_FONT_PATH, true)
+    } else {
+        FontCache.getTypeface(context, DEFAULT_TERMINAL_FONT_PATH, true)
+    }
 }
 
 private fun TerminalView.applySshColors(
@@ -243,7 +230,7 @@ private fun TerminalView.applySshColors(
     surfaceColor: Int,
     onSurfaceColor: Int,
 ) {
-    val terminalColors: Properties = if (isDarkMode) theme.darkTerminalColors else theme.lightTerminalColors
+    val terminalColors = if (isDarkMode) theme.darkTerminalColors else theme.lightTerminalColors
 
     mEmulator?.mColors?.reset()
     TerminalColors.COLOR_SCHEME.updateWith(terminalColors)
