@@ -87,6 +87,15 @@ public class EditorController(private val registry: SessionRegistry = SessionReg
         return result
     }
 
+    /** Persists [text] as the active document content and saves it. */
+    public fun saveFromText(text: String, force: Boolean = false): SaveResult? {
+        val session = activeSession() ?: return null
+        if (session.document.text != text) {
+            session.document.replace(0, session.document.length, text)
+        }
+        return save(force)
+    }
+
     /** Undoes the last edit of the active document. */
     public fun undo(): Boolean {
         val session = activeSession() ?: return false

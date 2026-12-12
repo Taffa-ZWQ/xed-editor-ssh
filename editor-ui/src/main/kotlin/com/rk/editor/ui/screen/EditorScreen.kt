@@ -1,0 +1,352 @@
+package com.rk.editor.ui.screen
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Folder
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
+import com.rk.editor.core.io.FileSource
+import com.rk.editor.core.session.EditorSession
+import com.rk.editor.ui.controller.EditorController
+import com.rk.editor.ui.state.EditorUiState
+import com.rk.editor.ui.state.OpenDocument
+import com.rk.editor.ui.theme.EditorPalette
+import com.rk.editor.ui.theme.EditorThemes
+import com.rk.editor.ui.theme.SoraColorScheme
+import io.github.rosemoe.sora.widget.CodeEditor
+
+/**
+ * VS Code style editor shell: explorer on the left, tab strip above the code surface, status bar at the bottom.
+ */
+@Composable
+public fun EditorScreen(
+    controller: EditorController,
+    root: FileSource,
+    modifier: Modifier = Modifier,
+) {
+    val state by controller.state.collectAsState()
+    val theme = EditorThemes.resolve(state.themeId)
+    val palette = theme.palette
+
+    var dirStack by remember { mutableStateOf(listOf(root)) }
+    val currentDir = dirStack.last()
+    val entries = remember(currentDir) { runCatching { currentDir.children() }.getOrDefault(emptyList()) }
+
+    var editor by remember { mutableStateOf<CodeEditor?>(null) }
+
+    Row(modifier.fillMaxSize().background(palette.background)) {
+        Sidebar(
+            canGoUp = dirStack.size > 1,
+            entries = entries,
+            palette = palette,
+            onUp = { dirStack = dirStack.dropLast(1) },
+            onNavigate = { dirStack = dirStack + it },
+            onOpen = { controller.open(it) },
+        )
+
+        Box(Modifier.width(1.dp).fillMaxHeight().background(palette.border))
+
+        Column(Modifier.weight(1f).fillMaxHeight()) {
+            TabStrip(
+                state = state,
+                palette = palette,
+                onSelect = { controller.select(it) },
+                onClose = { controller.close(it) },
+            )
+
+            Box(Modifier.fillMaxWidth().height(1.dp).background(palette.border))
+
+            val session = state.activePath?.let { controller.session(it) }
+            Box(Modifier.weight(1f)) {
+                if (session == null) {
+                    EmptyState(palette)
+                } else {
+                    CodeSurface(
+                        session = session,
+                        palette = palette,
+                        onReady = { editor = it },
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
+            }
+
+            Box(Modifier.fillMaxWidth().height(1.dp).background(palette.border))
+
+            StatusBar(
+                state = state,
+                themeName = theme.displayName,
+                palette = palette,
+                onSave = {
+                    editor?.getText()?.toString()?.let { controller.saveFromText(it) }
+                },
+                onReload = { controller.reload() },
+                onCycleTheme = { controller.setTheme(nextThemeId(state.themeId)) },
+            )
+        }
+    }
+}
+
+@Composable
+private fun Sidebar(
+    canGoUp: Boolean,
+    entries: List<FileSource>,
+    palette: EditorPalette,
+    onUp: () -> Unit,
+    onNavigate: (FileSource) -> Unit,
+    onOpen: (FileSource) -> Unit,
+) {
+    Column(Modifier.width(220.dp).fillMaxHeight().background(palette.sidebar)) {
+        Text(
+            text = "EXPLORER",
+            color = palette.textMuted,
+            fontSize = 10.sp,
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+        )
+
+        LazyColumn(Modifier.fillMaxSize()) {
+            if (canGoUp) {
+                item {
+                    SidebarRow(label = "..", isDirectory = true, palette = palette, onClick = onUp)
+                }
+            }
+
+            items(entries) { entry ->
+                SidebarRow(
+                    label = entry.name,
+                    isDirectory = entry.isDirectory(),
+                    palette = palette,
+                    onClick = { if (entry.isDirectory()) onNavigate(entry) else onOpen(entry) },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SidebarRow(
+    label: String,
+    isDirectory: Boolean,
+    palette: EditorPalette,
+    onClick: () -> Unit,
+) {
+    Row(
+        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 10.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (isDirectory) {
+            Icon(
+                imageVector = Icons.Filled.Folder,
+                contentDescription = null,
+                tint = palette.textMuted,
+                modifier = Modifier.size(14.dp),
+            )
+            Spacer(Modifier.width(6.dp))
+        } else {
+            Spacer(Modifier.width(20.dp))
+        }
+
+        Text(
+            text = label,
+            color = if (isDirectory) palette.textMuted else palette.text,
+            fontSize = 12.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+@Composable
+private fun TabStrip(
+    state: EditorUiState,
+    palette: EditorPalette,
+    onSelect: (String) -> Unit,
+    onClose: (String) -> Unit,
+) {
+    Row(
+        modifier =
+            Modifier.fillMaxWidth()
+                .height(36.dp)
+                .background(palette.panel)
+                .horizontalScroll(rememberScrollState()),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        state.documents.forEach { document ->
+            TabItem(
+                document = document,
+                active = document.path == state.activePath,
+                palette = palette,
+                onSelect = onSelect,
+                onClose = onClose,
+            )
+        }
+    }
+}
+
+@Composable
+private fun TabItem(
+    document: OpenDocument,
+    active: Boolean,
+    palette: EditorPalette,
+    onSelect: (String) -> Unit,
+    onClose: (String) -> Unit,
+) {
+    Row(
+        modifier =
+            Modifier.fillMaxHeight()
+                .background(if (active) palette.tabActive else palette.tabInactive)
+                .clickable { onSelect(document.path) }
+                .padding(horizontal = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = document.title,
+            color = if (active) palette.text else palette.textMuted,
+            fontSize = 12.sp,
+            maxLines = 1,
+        )
+
+        if (document.dirty) {
+            Spacer(Modifier.width(6.dp))
+            Box(Modifier.size(6.dp).background(palette.warning, CircleShape))
+        }
+
+        Spacer(Modifier.width(8.dp))
+
+        Icon(
+            imageVector = Icons.Filled.Close,
+            contentDescription = "Close",
+            tint = palette.textMuted,
+            modifier = Modifier.size(14.dp).clickable { onClose(document.path) },
+        )
+    }
+}
+
+@Composable
+private fun CodeSurface(
+    session: EditorSession,
+    palette: EditorPalette,
+    onReady: (CodeEditor) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val latestOnReady by rememberUpdatedState(onReady)
+
+    key(session.file.path) {
+        val scheme = remember { SoraColorScheme(palette) }
+
+        AndroidView(
+            modifier = modifier,
+            onRelease = { view -> view.release() },
+            factory = { context ->
+                CodeEditor(context).apply {
+                    setColorScheme(scheme)
+                    setTextSize(14f)
+                    setWordwrap(false)
+                    setLineNumberEnabled(true)
+                    setEditable(true)
+                    setText(session.document.text)
+                    latestOnReady(this)
+                }
+            },
+            update = { scheme.setPalette(palette) },
+        )
+    }
+}
+
+@Composable
+private fun EmptyState(palette: EditorPalette) {
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        Text(
+            text = "Select a file from the explorer to start editing",
+            color = palette.textMuted,
+            fontSize = 12.sp,
+        )
+    }
+}
+
+@Composable
+private fun StatusBar(
+    state: EditorUiState,
+    themeName: String,
+    palette: EditorPalette,
+    onSave: () -> Unit,
+    onReload: () -> Unit,
+    onCycleTheme: () -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth().height(26.dp).background(palette.accent),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Text(
+            text = state.activePath ?: "No file open",
+            color = Color.White,
+            fontSize = 10.sp,
+            fontFamily = FontFamily.Monospace,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f).padding(start = 10.dp),
+        )
+
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            StatusAction(label = "save", palette = palette, onClick = onSave)
+            StatusAction(label = "reload", palette = palette, onClick = onReload)
+            StatusAction(label = themeName, palette = palette, onClick = onCycleTheme)
+            if (state.activeIsDirty) {
+                Text(text = "\u25CF", color = Color.White, fontSize = 10.sp, modifier = Modifier.padding(end = 10.dp))
+            }
+        }
+    }
+}
+
+@Composable
+private fun StatusAction(label: String, palette: EditorPalette, onClick: () -> Unit) {
+    Text(
+        text = label,
+        color = Color.White,
+        fontSize = 10.sp,
+        modifier = Modifier.clickable(onClick = onClick).padding(horizontal = 8.dp),
+    )
+}
+
+private fun nextThemeId(current: String): String {
+    val all = EditorThemes.all()
+    if (all.isEmpty()) return current
+    val index = all.indexOfFirst { it.id == current }
+    val next = if (index < 0) 0 else (index + 1) % all.size
+    return all[next].id
+}
