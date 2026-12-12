@@ -100,11 +100,26 @@ public fun SettingsScreen(
                 )
             }
 
+            SectionHeader(text = "EXPLORER", palette = palette)
+
+            SliderRow(
+                label = "Sidebar width",
+                value = settings.sidebarWidth.toFloat(),
+                valueRange = EditorSettings.MIN_SIDEBAR_WIDTH.toFloat()..EditorSettings.MAX_SIDEBAR_WIDTH.toFloat(),
+                steps = EditorSettings.SIDEBAR_WIDTH_STEPS,
+                display = { "${it.roundToInt()} dp" },
+                palette = palette,
+                onValueChange = { onChange(settings.copy(sidebarWidth = it.roundToInt())) },
+            )
+
             SectionHeader(text = "EDITOR", palette = palette)
 
             SliderRow(
                 label = "Font size",
                 value = settings.fontSize,
+                valueRange = EditorSettings.MIN_FONT_SIZE..EditorSettings.MAX_FONT_SIZE,
+                steps = EditorSettings.FONT_SIZE_STEPS,
+                display = { "${it.roundToInt()} sp" },
                 palette = palette,
                 onValueChange = { onChange(settings.copy(fontSize = it)) },
             )
@@ -177,25 +192,23 @@ private fun ThemeRow(
 private fun SliderRow(
     label: String,
     value: Float,
+    valueRange: ClosedFloatingPointRange<Float>,
+    steps: Int,
+    display: (Float) -> String,
     palette: EditorPalette,
     onValueChange: (Float) -> Unit,
 ) {
     Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(text = label, color = palette.text, fontSize = 12.sp, modifier = Modifier.weight(1f))
-            Text(
-                text = "${value.roundToInt()} sp",
-                color = palette.textMuted,
-                fontSize = 10.sp,
-                fontFamily = FontFamily.Monospace,
-            )
+            Text(text = display(value), color = palette.textMuted, fontSize = 10.sp, fontFamily = FontFamily.Monospace)
         }
 
         Slider(
             value = value,
             onValueChange = onValueChange,
-            valueRange = EditorSettings.MIN_FONT_SIZE..EditorSettings.MAX_FONT_SIZE,
-            steps = EditorSettings.FONT_SIZE_STEPS,
+            valueRange = valueRange,
+            steps = steps,
             colors =
                 SliderDefaults.colors(
                     thumbColor = palette.accent,

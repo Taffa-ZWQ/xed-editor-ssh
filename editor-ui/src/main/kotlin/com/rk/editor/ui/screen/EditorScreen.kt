@@ -5,9 +5,6 @@ import android.content.Context
 import android.content.ContextWrapper
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.Orientation
-import androidx.compose.foundation.gestures.draggable
-import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -28,6 +25,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Icon
@@ -45,7 +43,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
@@ -65,18 +62,17 @@ import com.rk.editor.ui.theme.EditorThemes
 import com.rk.editor.ui.theme.SoraColorScheme
 import io.github.rosemoe.sora.widget.CodeEditor
 
-private const val SIDEBAR_DEFAULT_DP = 150f
-private const val SIDEBAR_MIN_DP = 96f
-private const val SIDEBAR_MAX_DP = 300f
+/** Fixed width of the vertical activity bar; it never collapses so the explorer stays one tap away. */
+private val ACTIVITY_BAR_WIDTH = 34.dp
 
-/** Touch target of the drag handle; the visible line stays 1dp wide. */
-private val HANDLE_WIDTH = 6.dp
+/** Horizontal indent applied per tree depth level. */
+private val TREE_INDENT = 12.dp
 
 /**
  * VS Code style editor shell.
  *
- * The explorer can be collapsed with the menu button in the tab strip and resized by dragging the divider. The gear in
- * the status bar opens [SettingsScreen].
+ * Layout is `activity bar | explorer | code`. The activity bar is always visible and toggles the explorer; the explorer
+ * width is configured from the settings page rather than dragged. The gear in the status bar opens [SettingsScreen].
  */
 @Composable
 public fun EditorScreen(
@@ -90,7 +86,6 @@ public fun EditorScreen(
     val theme = EditorThemes.resolve(settings.themeId)
     val palette = theme.palette
     val view = LocalView.current
-    val density = LocalDensity.current
 
     LaunchedEffect(theme.dark) {
         val activity = view.context.findActivity() ?: return@LaunchedEffect
@@ -100,19 +95,13 @@ public fun EditorScreen(
         }
     }
 
-    var dirStack by remember { mutableStateOf(listOf(root)) }
-    val currentDir = dirStack.last()
-    val entries = remember(currentDir) { runCatching { currentDir.children() }.getOrDefault(emptyList()) }
+    var expandedDirs by remember { mutableStateOf(emptySet<String>()) }
+    var refreshToken by remember { mutableStateOf(0) }
+    val rows = remember(root, expandedDirs, refreshToken) { flattenTree(root, expandedDirs) }
 
     var editor by remember { mutableStateOf<CodeEditor?>(null) }
     var showSidebar by rememberSaveable { mutableStateOf(startWithSidebar) }
     var showSettings by rememberSaveable { mutableStateOf(false) }
-    var sidebarWidthDp by rememberSaveable { mutableStateOf(SIDEBAR_DEFAULT_DP) }
-
-    val resizeState = rememberDraggableState { delta ->
-        val deltaDp = with(density) { delta.toDp().value }
-        sidebarWidthDp = (sidebarWidthDp + deltaDp).coerceIn(SIDEBAR_MIN_DP, SIDEBAR_MAX_DP)
-    }
 
     if (showSettings) {
         SettingsScreen(
@@ -121,74 +110,107 @@ public fun EditorScreen(
             onChange = { controller.setSettings(it) },
             modifier = modifier,
         )
-    } else {
-        Row(
-            modifier =
-                modifier
-                    .fillMaxSize()
-                    .background(palette.background)
-                    .windowInsetsPadding(WindowInsets.safeDrawing),
+        return
+    }
+
+    Row(
+        modifier =
+            modifier
+                .fillMaxSize()
+                .background(palette.background)
+                .windowInsetsPadding(WindowInsets.safeDrawing),
+    ) {
+        ActivityBar(
+            expanded = showSidebar,
+            palette = palette,
+            onToggle = { showSidebar = !showSidebar },
+        )
+
+        Box(Modifier.width(1.dp).fillMaxHeight().background(palette.border))
+
+        if (showSidebar) {
+            Sidebar(
+                width = settings.sidebarWidth.dp,
+                rows = rows,
+                palette = palette,
+                onToggleDirectory = { path ->
+                    expandedDirs = if (path in expandedDirs) expandedDirs - path else expandedDirs + path
+                },
+                onOpen = { controller.open(it) },
+                onRefresh = { refreshToken++ },
+            )
+
+            Box(Modifier.width(1.dp).fillMaxHeight().background(palette.border))
+        }
+
+        Column(Modifier.weight(1f).fillMaxHeight()) {
+            TabStrip(
+                state = state,
+                palette = palette,
+                onSelect = { controller.select(it) },
+                onClose = { controller.close(it) },
+            )
+
+            Box(Modifier.fillMaxWidth().height(1.dp).background(palette.border))
+
+            val session = state.activePath?.let { controller.session(it) }
+            Box(Modifier.weight(1f)) {
+                if (session == null) {
+                    EmptyState(palette)
+                } else {
+                    CodeSurface(
+                        session = session,
+                        palette = palette,
+                        settings = settings,
+                        onReady = { editor = it },
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
+            }
+
+            Box(Modifier.fillMaxWidth().height(1.dp).background(palette.border))
+
+            StatusBar(
+                state = state,
+                palette = palette,
+                onSave = { editor?.getText()?.toString()?.let { controller.saveFromText(it) } },
+                onReload = { controller.reload() },
+                onOpenSettings = { showSettings = true },
+            )
+        }
+    }
+}
+
+/**
+ * Always-visible strip on the far left; it only ever toggles the explorer, never disappears itself.
+ */
+@Composable
+private fun ActivityBar(
+    expanded: Boolean,
+    palette: EditorPalette,
+    onToggle: () -> Unit,
+) {
+    Box(
+        modifier = Modifier.width(ACTIVITY_BAR_WIDTH).fillMaxHeight().background(palette.sidebar),
+    ) {
+        Box(
+            modifier = Modifier.fillMaxWidth().height(40.dp).clickable(onClick = onToggle),
+            contentAlignment = Alignment.Center,
         ) {
-            if (showSidebar) {
-                Sidebar(
-                    width = sidebarWidthDp.dp,
-                    canGoUp = dirStack.size > 1,
-                    entries = entries,
-                    palette = palette,
-                    onUp = { dirStack = dirStack.dropLast(1) },
-                    onNavigate = { dirStack = dirStack + it },
-                    onOpen = { controller.open(it) },
-                )
-
+            if (expanded) {
                 Box(
-                    modifier =
-                        Modifier.fillMaxHeight()
-                            .width(HANDLE_WIDTH)
-                            .draggable(orientation = Orientation.Horizontal, state = resizeState),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Box(Modifier.fillMaxHeight().width(1.dp).background(palette.border))
-                }
-            } else {
-                Box(Modifier.width(1.dp).fillMaxHeight().background(palette.border))
-            }
-
-            Column(Modifier.weight(1f).fillMaxHeight()) {
-                TabStrip(
-                    state = state,
-                    palette = palette,
-                    onToggleSidebar = { showSidebar = !showSidebar },
-                    onSelect = { controller.select(it) },
-                    onClose = { controller.close(it) },
-                )
-
-                Box(Modifier.fillMaxWidth().height(1.dp).background(palette.border))
-
-                val session = state.activePath?.let { controller.session(it) }
-                Box(Modifier.weight(1f)) {
-                    if (session == null) {
-                        EmptyState(palette)
-                    } else {
-                        CodeSurface(
-                            session = session,
-                            palette = palette,
-                            settings = settings,
-                            onReady = { editor = it },
-                            modifier = Modifier.fillMaxSize(),
-                        )
-                    }
-                }
-
-                Box(Modifier.fillMaxWidth().height(1.dp).background(palette.border))
-
-                StatusBar(
-                    state = state,
-                    palette = palette,
-                    onSave = { editor?.getText()?.toString()?.let { controller.saveFromText(it) } },
-                    onReload = { controller.reload() },
-                    onOpenSettings = { showSettings = true },
+                    Modifier.align(Alignment.CenterStart)
+                        .width(2.dp)
+                        .height(40.dp)
+                        .background(palette.accent),
                 )
             }
+
+            Text(
+                text = "\u2630",
+                color = if (expanded) palette.text else palette.textMuted,
+                fontSize = 14.sp,
+            )
         }
     }
 }
@@ -196,32 +218,34 @@ public fun EditorScreen(
 @Composable
 private fun Sidebar(
     width: Dp,
-    canGoUp: Boolean,
-    entries: List<FileSource>,
+    rows: List<TreeRow>,
     palette: EditorPalette,
-    onUp: () -> Unit,
-    onNavigate: (FileSource) -> Unit,
+    onToggleDirectory: (String) -> Unit,
     onOpen: (FileSource) -> Unit,
+    onRefresh: () -> Unit,
 ) {
     Column(Modifier.width(width).fillMaxHeight().background(palette.sidebar)) {
-        Text(
-            text = "EXPLORER",
-            color = palette.textMuted,
-            fontSize = 9.sp,
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(start = 10.dp, end = 4.dp, top = 6.dp, bottom = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(text = "EXPLORER", color = palette.textMuted, fontSize = 9.sp, modifier = Modifier.weight(1f))
+
+            Box(
+                modifier = Modifier.size(20.dp).clickable(onClick = onRefresh),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(text = "\u21BB", color = palette.textMuted, fontSize = 11.sp)
+            }
+        }
 
         LazyColumn(Modifier.fillMaxSize()) {
-            if (canGoUp) {
-                item { SidebarRow(label = "..", isDirectory = true, palette = palette, onClick = onUp) }
-            }
-
-            items(entries) { entry ->
-                SidebarRow(
-                    label = entry.name,
-                    isDirectory = entry.isDirectory(),
+            items(items = rows, key = { it.path }) { row ->
+                FileRow(
+                    row = row,
                     palette = palette,
-                    onClick = { if (entry.isDirectory()) onNavigate(entry) else onOpen(entry) },
+                    onToggle = { onToggleDirectory(row.path) },
+                    onOpen = onOpen,
                 )
             }
         }
@@ -229,26 +253,35 @@ private fun Sidebar(
 }
 
 @Composable
-private fun SidebarRow(
-    label: String,
-    isDirectory: Boolean,
+private fun FileRow(
+    row: TreeRow,
     palette: EditorPalette,
-    onClick: () -> Unit,
+    onToggle: () -> Unit,
+    onOpen: (FileSource) -> Unit,
 ) {
     Row(
-        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 8.dp, vertical = 6.dp),
+        modifier =
+            Modifier.fillMaxWidth()
+                .clickable { if (row.isDirectory) onToggle() else onOpen(row.source) }
+                .padding(start = 4.dp + TREE_INDENT * row.depth, end = 8.dp, top = 5.dp, bottom = 5.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(
-            text = if (isDirectory) "\u25B8" else "",
-            color = palette.textMuted,
-            fontSize = 9.sp,
-            modifier = Modifier.width(14.dp),
-        )
+        if (row.isDirectory) {
+            Text(
+                text = if (row.expanded) "\u25BE" else "\u25B8",
+                color = palette.textMuted,
+                fontSize = 9.sp,
+                modifier = Modifier.width(12.dp),
+            )
+        } else {
+            Spacer(Modifier.width(12.dp))
+            Box(Modifier.size(7.dp).background(fileColor(row.source.name, palette), RoundedCornerShape(1.dp)))
+            Spacer(Modifier.width(6.dp))
+        }
 
         Text(
-            text = label,
-            color = if (isDirectory) palette.textMuted else palette.text,
+            text = row.source.name,
+            color = if (row.isDirectory) palette.textMuted else palette.text,
             fontSize = 11.sp,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -260,7 +293,6 @@ private fun SidebarRow(
 private fun TabStrip(
     state: EditorUiState,
     palette: EditorPalette,
-    onToggleSidebar: () -> Unit,
     onSelect: (String) -> Unit,
     onClose: (String) -> Unit,
 ) {
@@ -268,12 +300,7 @@ private fun TabStrip(
         modifier = Modifier.fillMaxWidth().height(34.dp).background(palette.panel),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(
-            modifier = Modifier.fillMaxHeight().clickable(onClick = onToggleSidebar).padding(horizontal = 9.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(text = "\u2630", color = palette.textMuted, fontSize = 13.sp)
-        }
+        Spacer(Modifier.width(6.dp))
 
         Row(
             modifier = Modifier.weight(1f).fillMaxHeight().horizontalScroll(rememberScrollState()),
@@ -385,7 +412,7 @@ private fun CodeSurface(
 @Composable
 private fun EmptyState(palette: EditorPalette) {
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        Text(text = "\u2630  Tap the menu to browse files", color = palette.textMuted, fontSize = 11.sp)
+        Text(text = "\u2630  Pick a file from the explorer", color = palette.textMuted, fontSize = 11.sp)
     }
 }
 
@@ -432,6 +459,59 @@ private fun StatusAction(label: String, onClick: () -> Unit) {
         modifier = Modifier.clickable(onClick = onClick).padding(horizontal = 7.dp),
     )
 }
+
+/** One visible line of the explorer tree, already flattened for [LazyColumn]. */
+private data class TreeRow(
+    val source: FileSource,
+    val depth: Int,
+    val isDirectory: Boolean,
+    val expanded: Boolean,
+) {
+    val path: String get() = source.path
+}
+
+/**
+ * Flattens the directory tree into rows, walking only into directories listed in [expanded].
+ *
+ * Directories come first and entries are sorted case-insensitively, matching what most file explorers do.
+ */
+private fun flattenTree(root: FileSource, expanded: Set<String>): List<TreeRow> {
+    val rows = mutableListOf<TreeRow>()
+
+    fun walk(directory: FileSource, depth: Int) {
+        val children =
+            runCatching { directory.children() }
+                .getOrDefault(emptyList())
+                .map { child -> child to runCatching { child.isDirectory() }.getOrDefault(false) }
+                .sortedWith(compareBy({ !it.second }, { it.first.name.lowercase() }))
+
+        children.forEach { (child, isDirectory) ->
+            val isExpanded = isDirectory && child.path in expanded
+            rows += TreeRow(child, depth, isDirectory, isExpanded)
+            if (isExpanded) walk(child, depth + 1)
+        }
+    }
+
+    walk(root, 0)
+    return rows
+}
+
+/** Accent colour of the dot shown in front of a file, derived from its extension. */
+private fun fileColor(name: String, palette: EditorPalette): Color =
+    when (name.substringAfterLast('.', "").lowercase()) {
+        "kt",
+        "kts",
+        "java" -> palette.keyword
+        "md",
+        "txt" -> palette.accent
+        "json",
+        "yml",
+        "yaml",
+        "toml" -> palette.warning
+        "sh",
+        "bash" -> palette.string
+        else -> palette.textMuted
+    }
 
 /** Walks the context chain until the hosting [Activity] is found. */
 private fun Context.findActivity(): Activity? {

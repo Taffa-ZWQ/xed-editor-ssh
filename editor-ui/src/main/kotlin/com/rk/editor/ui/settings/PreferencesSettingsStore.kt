@@ -22,6 +22,7 @@ public class PreferencesSettingsStore(
                 fontSize = prefs.getFloat(KEY_FONT_SIZE, defaults.fontSize),
                 showLineNumbers = prefs.getBoolean(KEY_LINE_NUMBERS, defaults.showLineNumbers),
                 wordWrap = prefs.getBoolean(KEY_WORD_WRAP, defaults.wordWrap),
+                sidebarWidth = prefs.getInt(KEY_SIDEBAR_WIDTH, defaults.sidebarWidth),
             )
             .normalized()
     }
@@ -34,6 +35,7 @@ public class PreferencesSettingsStore(
             .putFloat(KEY_FONT_SIZE, normalized.fontSize)
             .putBoolean(KEY_LINE_NUMBERS, normalized.showLineNumbers)
             .putBoolean(KEY_WORD_WRAP, normalized.wordWrap)
+            .putInt(KEY_SIDEBAR_WIDTH, normalized.sidebarWidth)
             .apply()
     }
 
@@ -42,5 +44,6 @@ public class PreferencesSettingsStore(
         const val KEY_FONT_SIZE: String = "fontSize"
         const val KEY_LINE_NUMBERS: String = "showLineNumbers"
         const val KEY_WORD_WRAP: String = "wordWrap"
+        const val KEY_SIDEBAR_WIDTH: String = "sidebarWidth"
     }
 }

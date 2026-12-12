@@ -15,9 +15,14 @@ public data class EditorSettings(
     val fontSize: Float = DEFAULT_FONT_SIZE,
     val showLineNumbers: Boolean = true,
     val wordWrap: Boolean = false,
+    val sidebarWidth: Int = DEFAULT_SIDEBAR_WIDTH,
 ) {
-    /** Returns a copy with [fontSize] clamped into the supported range. */
-    public fun normalized(): EditorSettings = copy(fontSize = fontSize.coerceIn(MIN_FONT_SIZE, MAX_FONT_SIZE))
+    /** Returns a copy with every numeric field clamped into its supported range. */
+    public fun normalized(): EditorSettings =
+        copy(
+            fontSize = fontSize.coerceIn(MIN_FONT_SIZE, MAX_FONT_SIZE),
+            sidebarWidth = sidebarWidth.coerceIn(MIN_SIDEBAR_WIDTH, MAX_SIDEBAR_WIDTH),
+        )
 
     public companion object {
         public const val MIN_FONT_SIZE: Float = 10f
@@ -26,5 +31,12 @@ public data class EditorSettings(
 
         /** Intermediate stops for a slider spanning [MIN_FONT_SIZE]..[MAX_FONT_SIZE] in whole steps. */
         public const val FONT_SIZE_STEPS: Int = 13
+
+        public const val MIN_SIDEBAR_WIDTH: Int = 96
+        public const val MAX_SIDEBAR_WIDTH: Int = 300
+        public const val DEFAULT_SIDEBAR_WIDTH: Int = 150
+
+        /** The explorer width slider moves in 4dp steps. */
+        public const val SIDEBAR_WIDTH_STEPS: Int = 50
     }
 }
