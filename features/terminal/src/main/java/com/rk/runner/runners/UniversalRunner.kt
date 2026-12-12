@@ -27,6 +27,9 @@ object UniversalRunner : FileRunner() {
     override val description = strings.universal_runner_desc.getString()
 
     override fun matcher(fileObject: FileObject): Boolean {
+        // Remote files run through SshFileRunner on the server; never download them to the sandbox.
+        if (fileObject.isRemote) return false
+
         return Regex(
                 ".*\\.(py|js|ts|java|kt|rs|rb|php|c|cpp|cc|cxx|cs|sh|bash|zsh|fish|pl|lua|r|R|hs|f90|f95|f03|f08|pas|tcl|elm|fsx|fs)$"
             )

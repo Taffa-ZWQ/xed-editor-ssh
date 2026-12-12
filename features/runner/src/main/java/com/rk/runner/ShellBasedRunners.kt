@@ -71,6 +71,7 @@ data class ShellBasedRunner(override val label: String, val regex: String) : Fil
     override val id = Random.nextInt().toString()
 
     override fun matcher(fileObject: FileObject): Boolean {
+        if (fileObject.isRemote) return false
         return Regex(regex).matches(fileObject.getName())
     }
 

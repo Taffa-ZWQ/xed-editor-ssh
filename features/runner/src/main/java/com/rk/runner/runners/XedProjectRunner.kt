@@ -23,6 +23,8 @@ object XedProjectRunner : ProjectRunner() {
     }
 
     override fun matcher(projectRoot: FileObject): Boolean {
+        // Remote projects build through SshProjectRunner, on the server itself.
+        if (projectRoot.isRemote) return false
         return runBlocking { XedManager.getRunScript(projectRoot) != null }
     }
 

@@ -31,6 +31,7 @@ dependencies {
 
     // Reuse the Termux based terminal UI and the terminal backend client.
     implementation(project(":features:terminal"))
+    implementation(project(":features:runner"))
     implementation(project(":terminal-emulator"))
     implementation(project(":terminal-view"))
 

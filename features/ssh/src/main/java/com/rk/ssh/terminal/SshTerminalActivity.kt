@@ -14,12 +14,19 @@ class SshTerminalActivity : AppCompatActivity() {
     companion object {
         const val EXTRA_CONNECTION_ID = "connection_id"
         const val EXTRA_START_PATH = "start_path"
+        const val EXTRA_COMMAND = "command"
 
-        fun intent(context: Context, connectionId: String, startPath: String? = null): Intent {
+        fun intent(
+            context: Context,
+            connectionId: String,
+            startPath: String? = null,
+            command: String? = null,
+        ): Intent {
             val intent =
                 Intent(context, SshTerminalActivity::class.java)
                     .putExtra(EXTRA_CONNECTION_ID, connectionId)
             if (startPath != null) intent.putExtra(EXTRA_START_PATH, startPath)
+            if (command != null) intent.putExtra(EXTRA_COMMAND, command)
             return intent
         }
     }
@@ -33,6 +40,7 @@ class SshTerminalActivity : AppCompatActivity() {
             return
         }
         val startPath = intent.getStringExtra(EXTRA_START_PATH)
+        val command = intent.getStringExtra(EXTRA_COMMAND)
 
         enableEdgeToEdge()
         setContent {
@@ -40,6 +48,7 @@ class SshTerminalActivity : AppCompatActivity() {
                 SshTerminalScreen(
                     connectionId = connectionId,
                     startPath = startPath,
+                    initialCommand = command,
                     onClose = { finish() },
                 )
             }

@@ -20,6 +20,7 @@ import com.rk.icons.Icon
 import com.rk.resources.drawables
 import com.rk.resources.getString
 import com.rk.resources.strings
+import com.rk.runner.RunnerManager
 import com.rk.settings.SettingsCategory
 import com.rk.settings.SettingsRegistry
 import com.rk.ssh.terminal.SshTerminalActivity
@@ -76,6 +77,9 @@ class SshFeature : Feature {
         dialogProvider = DialogProvider { SshWorkspaceDialogHost() }.also { DialogRegistry.register(it) }
 
         FileActionProvider.registerAction(SshTerminalAction)
+
+        // Run remote files and project build scripts on the SSH host instead of pulling them down.
+        RunnerManager.addBuiltInRunner(SshFileRunner, SshProjectRunner)
     }
 
     override fun dispose(application: Application) {
@@ -85,6 +89,7 @@ class SshFeature : Feature {
         routes.clear()
         dialogProvider?.let { DialogRegistry.unregister(it) }
         FileActionProvider.unregisterAction(SshTerminalAction)
+        RunnerManager.removeBuiltInRunner(SshFileRunner, SshProjectRunner)
         SshSessionManager.disconnectAll()
 
         settingsCategory = null

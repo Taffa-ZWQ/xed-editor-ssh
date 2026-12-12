@@ -65,7 +65,12 @@ import kotlinx.coroutines.withContext
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SshTerminalScreen(connectionId: String, startPath: String? = null, onClose: () -> Unit) {
+fun SshTerminalScreen(
+    connectionId: String,
+    startPath: String? = null,
+    initialCommand: String? = null,
+    onClose: () -> Unit,
+) {
     val theme = LocalThemeHolder.current
     val isDarkMode = isSystemInDarkTheme()
     val surfaceColor = MaterialTheme.colorScheme.surface.toArgb()
@@ -112,6 +117,11 @@ fun SshTerminalScreen(connectionId: String, startPath: String? = null, onClose: 
         if (!startPath.isNullOrBlank()) {
             val quoted = "'" + startPath.replace("'", "'\\''") + "'"
             terminalSession.write("cd $quoted\n")
+        }
+
+        // Used by the SSH runner: the command runs on the remote host, never on the device.
+        if (!initialCommand.isNullOrBlank()) {
+            terminalSession.write(initialCommand + "\n")
         }
 
         session = terminalSession

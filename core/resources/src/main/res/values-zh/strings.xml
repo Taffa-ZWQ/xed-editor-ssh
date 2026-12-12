@@ -1061,6 +1061,11 @@
     <string name="ssh_path_required">请填写远程路径</string>
     <string name="ssh_saved">连接已保存</string>
     <string name="ssh_deleted">连接已删除</string>
+    <string name="ssh_run">在 SSH 主机上运行</string>
+    <string name="ssh_run_desc">直接在远程服务器上执行此文件，不下载到本机</string>
+    <string name="ssh_build">在 SSH 主机上构建</string>
+    <string name="ssh_build_desc">在远程服务器上执行项目的 .xed/runner.sh</string>
+    <string name="ssh_no_run_script">该项目中没有 .xed/runner.sh</string>
 
     <!--Terminal package manager-->
     <string name="package_manager">包管理器</string>

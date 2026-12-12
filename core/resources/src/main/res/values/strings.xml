@@ -1071,6 +1071,11 @@
     <string name="ssh_path_required">Remote path is required</string>
     <string name="ssh_saved">Connection saved</string>
     <string name="ssh_deleted">Connection deleted</string>
+    <string name="ssh_run">Run on SSH host</string>
+    <string name="ssh_run_desc">Execute this file on the remote server instead of downloading it</string>
+    <string name="ssh_build">Build on SSH host</string>
+    <string name="ssh_build_desc">Run the project\'s .xed/runner.sh on the remote server</string>
+    <string name="ssh_no_run_script">No .xed/runner.sh in this project</string>
 
     <!--Terminal package manager-->
     <string name="package_manager">Package manager</string>
