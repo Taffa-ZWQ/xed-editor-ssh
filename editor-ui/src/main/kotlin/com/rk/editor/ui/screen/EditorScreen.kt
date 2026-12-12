@@ -1,9 +1,16 @@
 package com.rk.editor.ui.screen
 
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -24,6 +31,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -33,12 +41,14 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.view.WindowCompat
 import com.rk.editor.core.io.FileSource
 import com.rk.editor.core.session.EditorSession
 import com.rk.editor.ui.controller.EditorController
@@ -65,6 +75,15 @@ public fun EditorScreen(
     val state by controller.state.collectAsState()
     val theme = EditorThemes.resolve(state.themeId)
     val palette = theme.palette
+    val view = LocalView.current
+
+    LaunchedEffect(theme.dark) {
+        val activity = view.context.findActivity() ?: return@LaunchedEffect
+        WindowCompat.getInsetsController(activity.window, view).apply {
+            isAppearanceLightStatusBars = !theme.dark
+            isAppearanceLightNavigationBars = !theme.dark
+        }
+    }
 
     var dirStack by remember { mutableStateOf(listOf(root)) }
     val currentDir = dirStack.last()
@@ -73,7 +92,13 @@ public fun EditorScreen(
     var editor by remember { mutableStateOf<CodeEditor?>(null) }
     var showSidebar by remember { mutableStateOf(startWithSidebar) }
 
-    Row(modifier.fillMaxSize().background(palette.background)) {
+    Row(
+        modifier =
+            modifier
+                .fillMaxSize()
+                .background(palette.background)
+                .windowInsetsPadding(WindowInsets.safeDrawing),
+    ) {
         if (showSidebar) {
             Sidebar(
                 canGoUp = dirStack.size > 1,
@@ -352,4 +377,14 @@ private fun nextThemeId(current: String): String {
     val index = all.indexOfFirst { it.id == current }
     val next = if (index < 0) 0 else (index + 1) % all.size
     return all[next].id
+}
+
+/** Walks the context chain until the hosting [Activity] is found. */
+private fun Context.findActivity(): Activity? {
+    var context: Context = this
+    while (context is ContextWrapper) {
+        if (context is Activity) return context
+        context = context.baseContext
+    }
+    return null
 }
