@@ -36,6 +36,9 @@ jobs:
       - name: Test editor-core
         run: ./gradlew :editor-core:test --no-daemon --stacktrace
 
+      - name: Assemble editor-ui
+        run: ./gradlew :editor-ui:assembleDebug --no-daemon --stacktrace
+
       - name: Build debug APK
         run: ./gradlew assembleCommunityDebug --no-daemon --stacktrace
 
