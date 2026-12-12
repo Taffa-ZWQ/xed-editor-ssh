@@ -63,8 +63,12 @@ import com.rk.editor.ui.syntax.TextMateSupport
 import com.rk.editor.ui.theme.EditorPalette
 import com.rk.editor.ui.theme.EditorThemes
 import com.rk.editor.ui.theme.SoraColorScheme
+import io.github.rosemoe.sora.event.ContentChangeEvent
 import io.github.rosemoe.sora.widget.CodeEditor
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.withContext
 
 /** Fixed width of the vertical activity bar; it never collapses so the explorer stays one tap away. */
@@ -72,6 +76,9 @@ private val ACTIVITY_BAR_WIDTH = 34.dp
 
 /** Horizontal indent applied per tree depth level. */
 private val TREE_INDENT = 12.dp
+
+/** Edits are coalesced for this long before being mirrored into the document. */
+private const val EDIT_SYNC_MS = 120L
 
 /**
  * VS Code 风格编辑器外壳。
@@ -107,6 +114,7 @@ public fun EditorScreen(
     var editor by remember { mutableStateOf<CodeEditor?>(null) }
     var showSidebar by rememberSaveable { mutableStateOf(startWithSidebar) }
     var showSettings by rememberSaveable { mutableStateOf(false) }
+    var reloadToken by remember { mutableStateOf(0) }
 
     if (showSettings) {
         SettingsScreen(
@@ -171,6 +179,7 @@ public fun EditorScreen(
                         themeDark = theme.dark,
                         palette = palette,
                         settings = settings,
+                        reloadToken = reloadToken,
                         onReady = { editor = it },
                         modifier = Modifier.fillMaxSize(),
                     )
@@ -184,7 +193,9 @@ public fun EditorScreen(
                 languageName = Languages.displayName(activeScope),
                 palette = palette,
                 onSave = { editor?.getText()?.toString()?.let { controller.saveFromText(it) } },
-                onReload = { controller.reload() },
+                onReload = { controller.reload(); reloadToken++ },
+                onUndo = { editor?.undo() },
+                onRedo = { editor?.redo() },
                 onOpenSettings = { showSettings = true },
             )
         }
@@ -375,18 +386,21 @@ private fun CodeSurface(
     themeDark: Boolean,
     palette: EditorPalette,
     settings: EditorSettings,
+    reloadToken: Int,
     onReady: (CodeEditor) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
     val latestOnReady by rememberUpdatedState(onReady)
 
-    key(session.file.path) {
+    key(session.file.path, reloadToken) {
         val scheme = remember { SoraColorScheme(palette) }
         var lastStyle by remember { mutableStateOf(CodeStyleKey.of(settings)) }
+        var lastPalette by remember { mutableStateOf(palette) }
         var editorRef by remember { mutableStateOf<CodeEditor?>(null) }
         var appliedScope by remember { mutableStateOf<String?>(null) }
         var appliedDark by remember { mutableStateOf<Boolean?>(null) }
+        val edits = remember { MutableSharedFlow<Unit>(extraBufferCapacity = 64) }
 
         AndroidView(
             modifier = modifier,
@@ -399,12 +413,17 @@ private fun CodeSurface(
                     setLineNumberEnabled(settings.showLineNumbers)
                     setWordwrap(settings.wordWrap)
                     setEditable(true)
+                    // Subscribed after setText, so loading a file does not count as an edit.
+                    subscribeEvent(ContentChangeEvent::class.java) { _, _ -> edits.tryEmit(Unit) }
                     editorRef = this
                     latestOnReady(this)
                 }
             },
             update = { view ->
-                scheme.setPalette(palette)
+                if (lastPalette != palette) {
+                    scheme.setPalette(palette)
+                    lastPalette = palette
+                }
 
                 val style = CodeStyleKey.of(settings)
                 if (style != lastStyle) {
@@ -415,6 +434,20 @@ private fun CodeSurface(
                 }
             },
         )
+
+        // Mirror edits back into the Document, coalesced so typing does not copy the buffer per keystroke.
+        LaunchedEffect(editorRef, session) {
+            val editor = editorRef ?: return@LaunchedEffect
+            val document = session.document
+
+            edits.collectLatest {
+                delay(EDIT_SYNC_MS)
+                val live = editor.text.toString()
+                if (live != document.text) {
+                    document.replace(0, document.length, live)
+                }
+            }
+        }
 
         LaunchedEffect(editorRef, scope, themeDark) {
             val editor = editorRef ?: return@LaunchedEffect
@@ -453,6 +486,8 @@ private fun StatusBar(
     state: EditorUiState,
     languageName: String,
     palette: EditorPalette,
+    onUndo: () -> Unit,
+    onRedo: () -> Unit,
     onSave: () -> Unit,
     onReload: () -> Unit,
     onOpenSettings: () -> Unit,
@@ -477,14 +512,16 @@ private fun StatusBar(
                 text = languageName,
                 color = Color.White.copy(alpha = 0.85f),
                 fontSize = 9.sp,
-                modifier = Modifier.padding(end = 6.dp),
+                modifier = Modifier.padding(end = 4.dp),
             )
 
+            StatusAction(label = "\u21B6", onClick = onUndo)
+            StatusAction(label = "\u21B7", onClick = onRedo)
             StatusAction(label = "保存", onClick = onSave)
             StatusAction(label = "重载", onClick = onReload)
 
             if (state.activeIsDirty) {
-                Text(text = "\u25CF", color = Color.White, fontSize = 9.sp, modifier = Modifier.padding(end = 6.dp))
+                Text(text = "\u25CF", color = Color.White, fontSize = 9.sp, modifier = Modifier.padding(end = 4.dp))
             }
 
             StatusAction(label = "\u2699", onClick = onOpenSettings)

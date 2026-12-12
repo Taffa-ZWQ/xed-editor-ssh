@@ -45,7 +45,7 @@ public class EditorController(
 
         if (isNew) {
             val path = file.path
-            session.document.addListener { markDirty(path, true) }
+                      session.document.addListener { markDirty(path, session.hasUnsavedChanges) }
         }
 
         val entry = OpenDocument(path = file.path, title = file.name, dirty = session.hasUnsavedChanges)
@@ -76,9 +76,14 @@ public class EditorController(
     /** Updates the dirty flag shown in the tab strip. */
     public fun markDirty(path: String, dirty: Boolean): Unit {
         val current = stateFlow.value
+        val index = current.documents.indexOfFirst { it.path == path }
+        if (index < 0) return
+        if (current.documents[index].dirty == dirty) return
+
         stateFlow.value =
             current.copy(
-                documents = current.documents.map { if (it.path == path) it.copy(dirty = dirty) else it },
+                documents =
+                    current.documents.toMutableList().also { it[index] = it[index].copy(dirty = dirty) },
             )
     }
 
