@@ -49,6 +49,13 @@ jobs:
       - name: Build Xed Lite
         run: ./gradlew :app-lite:assembleDebug --no-daemon --stacktrace
 
+      - name: Verify APK signature
+        if: always()
+        run: |
+          APK=$(ls app-lite/build/outputs/apk/debug/*.apk | head -1)
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$BT/apksigner" verify --print-certs "$APK" || true
+
       - name: Show APK
         if: always()
         run: ls -lh app-lite/build/outputs/apk/debug/ || true
