@@ -1,4 +1,4 @@
-name: Build Debug APK
+name: Build Xed Lite APK
 
 on:
   push:
@@ -8,7 +8,7 @@ on:
 
 jobs:
   build:
-    name: Assemble community debug
+    name: Assemble Xed Lite
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -36,31 +36,18 @@ jobs:
       - name: Test editor-core
         run: ./gradlew :editor-core:test --no-daemon --stacktrace
 
-      - name: Assemble editor-ui
-        run: ./gradlew :editor-ui:assembleDebug --no-daemon --stacktrace
+      - name: Build Xed Lite
+        run: ./gradlew :app-lite:assembleDebug --no-daemon --stacktrace
 
-      - name: Build debug APK
-        run: ./gradlew assembleCommunityDebug --no-daemon --stacktrace
+      - name: Show APK
+        if: always()
+        run: ls -lh app-lite/build/outputs/apk/debug/ || true
 
       - name: Upload APK
         if: always()
         continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
-          name: xed-editor-ssh-debug-apk
-          path: app/build/outputs/apk/community/debug/*.apk
+          name: xed-lite-debug-apk
+          path: app-lite/build/outputs/apk/debug/*.apk
           if-no-files-found: warn
-
-      - name: Upload build reports
-        if: failure()
-        continue-on-error: true
-        uses: actions/upload-artifact@v4
-        with:
-          name: build-reports
-          path: |
-            **/build/reports/**
-          if-no-files-found: ignore
-
-      - name: Show produced APK
-        if: always()
-        run: ls -lh app/build/outputs/apk/community/debug/ || true

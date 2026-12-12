@@ -27,6 +27,7 @@ dependencyResolutionManagement {
 include(":app", ":core:main", ":core:components", ":core:resources")
 include(":editor-core")
 include(":editor-ui")
+include(":app-lite")
 
 include(":features:terminal", ":features:store", ":features:extensions", ":features:runner", ":features:git", ":features:ssh")
 

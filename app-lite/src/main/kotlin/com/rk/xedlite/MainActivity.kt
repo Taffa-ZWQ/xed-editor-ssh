@@ -1,4 +1,4 @@
-package com.rk.editor.ui
+package com.rk.xedlite
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -9,13 +9,12 @@ import com.rk.editor.ui.screen.EditorScreen
 import java.io.File
 
 /**
- * Standalone entry point for the rebuilt editor.
+ * Entry point of the from-scratch editor.
  *
- * It runs beside the legacy MainActivity so the new shell can be exercised on-device without touching existing
- * behaviour. Everything it needs is a directory to browse: today the app private workspace, later any [FileSource]
- * backend.
+ * Nothing from the legacy `core:main` module is referenced: the app is just this Activity, [EditorScreen], and the
+ * `:editor-core` domain model underneath.
  */
-public class EditorActivity : ComponentActivity() {
+class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 

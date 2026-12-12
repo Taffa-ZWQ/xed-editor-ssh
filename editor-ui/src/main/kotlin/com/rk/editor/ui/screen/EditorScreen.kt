@@ -49,14 +49,18 @@ import com.rk.editor.ui.theme.EditorThemes
 import com.rk.editor.ui.theme.SoraColorScheme
 import io.github.rosemoe.sora.widget.CodeEditor
 
+/** Width of the explorer pane; deliberately narrow so the code surface keeps most of a phone screen. */
+private val SIDEBAR_WIDTH = 150.dp
+
 /**
- * VS Code style editor shell: explorer on the left, tab strip above the code surface, status bar at the bottom.
+ * VS Code style editor shell: collapsible explorer on the left, tab strip above the code surface, status bar below.
  */
 @Composable
 public fun EditorScreen(
     controller: EditorController,
     root: FileSource,
     modifier: Modifier = Modifier,
+    startWithSidebar: Boolean = true,
 ) {
     val state by controller.state.collectAsState()
     val theme = EditorThemes.resolve(state.themeId)
@@ -67,23 +71,27 @@ public fun EditorScreen(
     val entries = remember(currentDir) { runCatching { currentDir.children() }.getOrDefault(emptyList()) }
 
     var editor by remember { mutableStateOf<CodeEditor?>(null) }
+    var showSidebar by remember { mutableStateOf(startWithSidebar) }
 
     Row(modifier.fillMaxSize().background(palette.background)) {
-        Sidebar(
-            canGoUp = dirStack.size > 1,
-            entries = entries,
-            palette = palette,
-            onUp = { dirStack = dirStack.dropLast(1) },
-            onNavigate = { dirStack = dirStack + it },
-            onOpen = { controller.open(it) },
-        )
+        if (showSidebar) {
+            Sidebar(
+                canGoUp = dirStack.size > 1,
+                entries = entries,
+                palette = palette,
+                onUp = { dirStack = dirStack.dropLast(1) },
+                onNavigate = { dirStack = dirStack + it },
+                onOpen = { controller.open(it) },
+            )
 
-        Box(Modifier.width(1.dp).fillMaxHeight().background(palette.border))
+            Box(Modifier.width(1.dp).fillMaxHeight().background(palette.border))
+        }
 
         Column(Modifier.weight(1f).fillMaxHeight()) {
             TabStrip(
                 state = state,
                 palette = palette,
+                onToggleSidebar = { showSidebar = !showSidebar },
                 onSelect = { controller.select(it) },
                 onClose = { controller.close(it) },
             )
@@ -110,9 +118,7 @@ public fun EditorScreen(
                 state = state,
                 themeName = theme.displayName,
                 palette = palette,
-                onSave = {
-                    editor?.getText()?.toString()?.let { controller.saveFromText(it) }
-                },
+                onSave = { editor?.getText()?.toString()?.let { controller.saveFromText(it) } },
                 onReload = { controller.reload() },
                 onCycleTheme = { controller.setTheme(nextThemeId(state.themeId)) },
             )
@@ -129,19 +135,17 @@ private fun Sidebar(
     onNavigate: (FileSource) -> Unit,
     onOpen: (FileSource) -> Unit,
 ) {
-    Column(Modifier.width(220.dp).fillMaxHeight().background(palette.sidebar)) {
+    Column(Modifier.width(SIDEBAR_WIDTH).fillMaxHeight().background(palette.sidebar)) {
         Text(
             text = "EXPLORER",
             color = palette.textMuted,
-            fontSize = 10.sp,
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+            fontSize = 9.sp,
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
         )
 
         LazyColumn(Modifier.fillMaxSize()) {
             if (canGoUp) {
-                item {
-                    SidebarRow(label = "..", isDirectory = true, palette = palette, onClick = onUp)
-                }
+                item { SidebarRow(label = "..", isDirectory = true, palette = palette, onClick = onUp) }
             }
 
             items(entries) { entry ->
@@ -164,25 +168,20 @@ private fun SidebarRow(
     onClick: () -> Unit,
 ) {
     Row(
-        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 10.dp, vertical = 6.dp),
+        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 8.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (isDirectory) {
-            Text(
-                text = "\u25B8",
-                color = palette.textMuted,
-                fontSize = 10.sp,
-                modifier = Modifier.width(20.dp),
-            )
-            Spacer(Modifier.width(6.dp))
-        } else {
-            Spacer(Modifier.width(20.dp))
-        }
+        Text(
+            text = if (isDirectory) "\u25B8" else "",
+            color = palette.textMuted,
+            fontSize = 9.sp,
+            modifier = Modifier.width(14.dp),
+        )
 
         Text(
             text = label,
             color = if (isDirectory) palette.textMuted else palette.text,
-            fontSize = 12.sp,
+            fontSize = 11.sp,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
@@ -193,25 +192,34 @@ private fun SidebarRow(
 private fun TabStrip(
     state: EditorUiState,
     palette: EditorPalette,
+    onToggleSidebar: () -> Unit,
     onSelect: (String) -> Unit,
     onClose: (String) -> Unit,
 ) {
     Row(
-        modifier =
-            Modifier.fillMaxWidth()
-                .height(36.dp)
-                .background(palette.panel)
-                .horizontalScroll(rememberScrollState()),
+        modifier = Modifier.fillMaxWidth().height(34.dp).background(palette.panel),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        state.documents.forEach { document ->
-            TabItem(
-                document = document,
-                active = document.path == state.activePath,
-                palette = palette,
-                onSelect = onSelect,
-                onClose = onClose,
-            )
+        Box(
+            modifier = Modifier.fillMaxHeight().clickable(onClick = onToggleSidebar).padding(horizontal = 9.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(text = "\u2630", color = palette.textMuted, fontSize = 13.sp)
+        }
+
+        Row(
+            modifier = Modifier.weight(1f).fillMaxHeight().horizontalScroll(rememberScrollState()),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            state.documents.forEach { document ->
+                TabItem(
+                    document = document,
+                    active = document.path == state.activePath,
+                    palette = palette,
+                    onSelect = onSelect,
+                    onClose = onClose,
+                )
+            }
         }
     }
 }
@@ -229,28 +237,28 @@ private fun TabItem(
             Modifier.fillMaxHeight()
                 .background(if (active) palette.tabActive else palette.tabInactive)
                 .clickable { onSelect(document.path) }
-                .padding(horizontal = 10.dp),
+                .padding(horizontal = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
             text = document.title,
             color = if (active) palette.text else palette.textMuted,
-            fontSize = 12.sp,
+            fontSize = 11.sp,
             maxLines = 1,
         )
 
         if (document.dirty) {
-            Spacer(Modifier.width(6.dp))
-            Box(Modifier.size(6.dp).background(palette.warning, CircleShape))
+            Spacer(Modifier.width(5.dp))
+            Box(Modifier.size(5.dp).background(palette.warning, CircleShape))
         }
 
-        Spacer(Modifier.width(8.dp))
+        Spacer(Modifier.width(7.dp))
 
         Icon(
             imageVector = Icons.Filled.Close,
             contentDescription = "Close",
             tint = palette.textMuted,
-            modifier = Modifier.size(14.dp).clickable { onClose(document.path) },
+            modifier = Modifier.size(13.dp).clickable { onClose(document.path) },
         )
     }
 }
@@ -273,7 +281,7 @@ private fun CodeSurface(
             factory = { context ->
                 CodeEditor(context).apply {
                     setColorScheme(scheme)
-                    setTextSize(14f)
+                    setTextSize(13f)
                     setWordwrap(false)
                     setLineNumberEnabled(true)
                     setEditable(true)
@@ -289,11 +297,7 @@ private fun CodeSurface(
 @Composable
 private fun EmptyState(palette: EditorPalette) {
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        Text(
-            text = "Select a file from the explorer to start editing",
-            color = palette.textMuted,
-            fontSize = 12.sp,
-        )
+        Text(text = "\u2630  Tap the menu to browse files", color = palette.textMuted, fontSize = 11.sp)
     }
 }
 
@@ -307,38 +311,38 @@ private fun StatusBar(
     onCycleTheme: () -> Unit,
 ) {
     Row(
-        modifier = Modifier.fillMaxWidth().height(26.dp).background(palette.accent),
+        modifier = Modifier.fillMaxWidth().height(24.dp).background(palette.accent),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
         Text(
             text = state.activePath ?: "No file open",
             color = Color.White,
-            fontSize = 10.sp,
+            fontSize = 9.sp,
             fontFamily = FontFamily.Monospace,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f).padding(start = 10.dp),
+            modifier = Modifier.weight(1f).padding(start = 8.dp),
         )
 
         Row(verticalAlignment = Alignment.CenterVertically) {
-            StatusAction(label = "save", palette = palette, onClick = onSave)
-            StatusAction(label = "reload", palette = palette, onClick = onReload)
-            StatusAction(label = themeName, palette = palette, onClick = onCycleTheme)
+            StatusAction(label = "save", onClick = onSave)
+            StatusAction(label = "reload", onClick = onReload)
+            StatusAction(label = themeName, onClick = onCycleTheme)
             if (state.activeIsDirty) {
-                Text(text = "\u25CF", color = Color.White, fontSize = 10.sp, modifier = Modifier.padding(end = 10.dp))
+                Text(text = "\u25CF", color = Color.White, fontSize = 9.sp, modifier = Modifier.padding(end = 8.dp))
             }
         }
     }
 }
 
 @Composable
-private fun StatusAction(label: String, palette: EditorPalette, onClick: () -> Unit) {
+private fun StatusAction(label: String, onClick: () -> Unit) {
     Text(
         text = label,
         color = Color.White,
-        fontSize = 10.sp,
-        modifier = Modifier.clickable(onClick = onClick).padding(horizontal = 8.dp),
+        fontSize = 9.sp,
+        modifier = Modifier.clickable(onClick = onClick).padding(horizontal = 7.dp),
     )
 }
 
