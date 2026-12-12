@@ -3,6 +3,7 @@ package com.rk.ssh
 import android.app.Application
 import android.content.Intent
 import com.rk.activities.settings.SettingsRoutes
+import com.rk.activities.terminal.Terminal
 import com.rk.components.DialogProvider
 import com.rk.components.DialogRegistry
 import com.rk.drawer.AddProjectCategory
@@ -23,7 +24,6 @@ import com.rk.resources.strings
 import com.rk.runner.RunnerManager
 import com.rk.settings.SettingsCategory
 import com.rk.settings.SettingsRegistry
-import com.rk.ssh.terminal.SshTerminalActivity
 
 /**
  * Remote workspaces over SSH.
@@ -80,6 +80,9 @@ class SshFeature : Feature {
 
         // Run remote files and project build scripts on the SSH host instead of pulling them down.
         RunnerManager.addBuiltInRunner(SshFileRunner, SshProjectRunner)
+
+        // Let the terminal host SSH sessions as ordinary tabs.
+        registerSshShellProvider()
     }
 
     override fun dispose(application: Application) {
@@ -90,6 +93,7 @@ class SshFeature : Feature {
         dialogProvider?.let { DialogRegistry.unregister(it) }
         FileActionProvider.unregisterAction(SshTerminalAction)
         RunnerManager.removeBuiltInRunner(SshFileRunner, SshProjectRunner)
+        unregisterSshShellProvider()
         SshSessionManager.disconnectAll()
 
         settingsCategory = null
@@ -107,10 +111,11 @@ object SshTerminalAction : FileAction() {
         val file = context.file as? SshFileObject ?: return
 
         val intent =
-            Intent(context.context, SshTerminalActivity::class.java)
-                .putExtra(SshTerminalActivity.EXTRA_CONNECTION_ID, file.connectionId)
+            Intent(context.context, Terminal::class.java)
+                .putExtra(Terminal.EXTRA_SSH_CONNECTION, file.connectionId)
+                .putExtra(Terminal.EXTRA_SSH_NAME, SshConnectionStore.get(file.connectionId)?.label ?: "SSH")
         if (file.isDirectory()) {
-            intent.putExtra(SshTerminalActivity.EXTRA_START_PATH, file.path)
+            intent.putExtra(Terminal.EXTRA_SSH_START_PATH, file.path)
         }
         context.context.startActivity(intent)
     }

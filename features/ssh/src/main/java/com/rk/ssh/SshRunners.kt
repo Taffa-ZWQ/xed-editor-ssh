@@ -2,19 +2,65 @@ package com.rk.ssh
 
 import android.app.Activity
 import android.content.Context
+import android.content.Intent
+import com.rk.activities.terminal.Terminal
 import com.rk.file.FileObject
 import com.rk.icons.Icon
+import com.rk.remote.RemoteShell
+import com.rk.remote.RemoteShellRegistry
 import com.rk.resources.drawables
 import com.rk.resources.getString
 import com.rk.resources.strings
 import com.rk.runner.FileRunner
 import com.rk.runner.ProjectRunner
-import com.rk.ssh.terminal.SshTerminalActivity
 import com.rk.utils.toast
 import com.rk.xed.XedManager
 
 /** Quotes a value for the remote POSIX shell. */
 private fun shellQuote(value: String): String = "'" + value.replace("'", "'\\''") + "'"
+
+/** Wraps a connected JSch shell so the terminal feature can drive it. */
+private class SshRemoteShell(private val shell: SshShell) : RemoteShell {
+    override val input = shell.input
+    override val output = shell.output
+
+    override fun resize(columns: Int, rows: Int) {
+        shell.resize(columns, rows)
+    }
+
+    override fun close() {
+        shell.close()
+    }
+}
+
+/** Lets the terminal open SSH sessions without depending on this module. */
+fun registerSshShellProvider() {
+    RemoteShellRegistry.open = { connectionId ->
+        runCatching { SshRemoteShell(SshSessionManager.openShell(connectionId, 100, 30)) }.getOrNull()
+    }
+}
+
+fun unregisterSshShellProvider() {
+    RemoteShellRegistry.open = null
+}
+
+/** Opens a terminal tab backed by an SSH session, optionally running [command] there. */
+private fun openSshTerminal(
+    activity: Activity,
+    connectionId: String,
+    startPath: String?,
+    command: String?,
+) {
+    val intent =
+        Intent(activity, Terminal::class.java).apply {
+            putExtra(Terminal.EXTRA_SSH_CONNECTION, connectionId)
+            putExtra(Terminal.EXTRA_SSH_NAME, SshConnectionStore.get(connectionId)?.label ?: "SSH")
+            if (startPath != null) putExtra(Terminal.EXTRA_SSH_START_PATH, startPath)
+            if (command != null) putExtra(Terminal.EXTRA_SSH_COMMAND, command)
+        }
+
+    activity.startActivity(intent)
+}
 
 /**
  * The command that runs [file] on the SSH host.
@@ -55,13 +101,11 @@ object SshFileRunner : FileRunner() {
         val file = fileObject as? SshFileObject ?: return
         val command = remoteCommandFor(file) ?: return
 
-        activity.startActivity(
-            SshTerminalActivity.intent(
-                context = activity,
-                connectionId = file.connectionId,
-                startPath = (file.getParentFile() as? SshFileObject)?.path,
-                command = command,
-            )
+        openSshTerminal(
+            activity = activity,
+            connectionId = file.connectionId,
+            startPath = (file.getParentFile() as? SshFileObject)?.path,
+            command = command,
         )
     }
 
@@ -92,13 +136,11 @@ object SshProjectRunner : ProjectRunner() {
 
         val relative = script.path.removePrefix(root.path).trimStart('/')
 
-        activity.startActivity(
-            SshTerminalActivity.intent(
-                context = activity,
-                connectionId = root.connectionId,
-                startPath = root.path,
-                command = "bash " + shellQuote("./$relative"),
-            )
+        openSshTerminal(
+            activity = activity,
+            connectionId = root.connectionId,
+            startPath = root.path,
+            command = "bash " + shellQuote("./$relative"),
         )
     }
 

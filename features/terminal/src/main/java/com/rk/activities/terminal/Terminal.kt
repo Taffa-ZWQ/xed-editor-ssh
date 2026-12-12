@@ -49,6 +49,7 @@ import com.rk.file.localBinDir
 import com.rk.file.sandboxDir
 import com.rk.resources.getString
 import com.rk.resources.strings
+import com.rk.remote.RemoteShellRegistry
 import com.rk.terminal.BUNDLED_ROOTFS_ABI
 import com.rk.terminal.BUNDLED_ROOTFS_ASSET
 import com.rk.terminal.NEXT_STAGE
@@ -83,6 +84,19 @@ class Terminal : AppCompatActivity() {
     var sessionBinder by mutableStateOf<WeakReference<SessionService.SessionBinder>?>(null)
     var isBound = false
 
+    /** Set when this activity was opened for an SSH session instead of the local sandbox. */
+    var sshConnectionId: String? = null
+        private set
+
+    var sshStartPath: String? = null
+        private set
+
+    var sshCommand: String? = null
+        private set
+
+    var sshSessionName: String? = null
+        private set
+
     val serviceConnection =
         object : ServiceConnection {
             override fun onServiceConnected(name: ComponentName?, service: IBinder?) {
@@ -111,7 +125,60 @@ class Terminal : AppCompatActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        handleIntent(intent)
+        readSshExtras(intent)
+        if (sshConnectionId != null) {
+            openSshSession()
+        } else {
+            handleIntent(intent)
+        }
+    }
+
+    /** Reads the SSH session extras sent by the SSH feature. */
+    private fun readSshExtras(intent: Intent) {
+        sshConnectionId = intent.getStringExtra(EXTRA_SSH_CONNECTION)
+        sshStartPath = intent.getStringExtra(EXTRA_SSH_START_PATH)
+        sshCommand = intent.getStringExtra(EXTRA_SSH_COMMAND)
+        sshSessionName = intent.getStringExtra(EXTRA_SSH_NAME)
+    }
+
+    private var sshOpening = false
+
+    /**
+     * Opens the SSH shell and turns it into a regular terminal session.
+     *
+     * The connection is established off the main thread; when it fails the terminal falls back to a local session.
+     */
+    private fun openSshSession() {
+        val connectionId = sshConnectionId ?: return
+        val binder = sessionBinder?.get() ?: return
+        val provider = RemoteShellRegistry.open
+        if (provider == null) {
+            toast(strings.ssh_connection_failed)
+            installNextStage = NEXT_STAGE.NONE
+            return
+        }
+        if (sshOpening) return
+
+        sshOpening = true
+        val sessionId = sshSessionName?.takeIf { it.isNotBlank() } ?: "ssh"
+
+        lifecycleScope.launch {
+            val shell =
+                withContext(Dispatchers.IO) { runCatching { provider(connectionId) }.getOrNull() }
+            sshOpening = false
+
+            if (shell == null) {
+                toast(strings.ssh_connection_failed)
+                installNextStage = NEXT_STAGE.NONE
+                return@launch
+            }
+
+            val client = TerminalBackEnd()
+            binder.createRemoteSession(sessionId, client, shell, sshStartPath, sshCommand)
+            binder.getService().currentSession.value = sessionId
+            installNextStage = NEXT_STAGE.NONE
+            changeSession(sessionId)
+        }
     }
 
     override fun onResume() {
@@ -151,6 +218,13 @@ class Terminal : AppCompatActivity() {
     }
 
     companion object {
+        /** SSH session extras, filled in by the SSH feature when a remote file is run. */
+        const val EXTRA_SSH_CONNECTION = "ssh_connection_id"
+
+        const val EXTRA_SSH_START_PATH = "ssh_start_path"
+        const val EXTRA_SSH_COMMAND = "ssh_command"
+        const val EXTRA_SSH_NAME = "ssh_session_name"
+
         private var activityRef = WeakReference<Terminal?>(null)
         var instance: Terminal?
             get() = activityRef.get()
@@ -167,6 +241,7 @@ class Terminal : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         instance = this
+        readSshExtras(intent)
 
         if (needsNotificationPermission()) {
             notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
@@ -215,6 +290,12 @@ class Terminal : AppCompatActivity() {
 
         LaunchedEffect(Unit) {
             try {
+                // SSH sessions use the remote shell directly, so no rootfs setup is needed.
+                if (sshConnectionId != null) {
+                    openSshSession()
+                    return@LaunchedEffect
+                }
+
                 val abi = Build.SUPPORTED_ABIS
                 val installed = isTerminalInstalled()
 
@@ -362,6 +443,10 @@ class Terminal : AppCompatActivity() {
                             modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 8.dp),
                             textAlign = TextAlign.Center,
                         )
+                    }
+                } else if (sshConnectionId != null) {
+                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        Text(text = strings.ssh_connecting.getString())
                     }
                 }
             } else {

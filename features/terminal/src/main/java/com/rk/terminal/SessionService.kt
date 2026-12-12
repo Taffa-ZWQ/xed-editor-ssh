@@ -13,6 +13,7 @@ import android.os.PowerManager
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.core.app.NotificationCompat
 import com.rk.activities.terminal.Terminal
+import com.rk.remote.RemoteShell
 import com.rk.resources.drawables
 import com.rk.resources.getString
 import com.rk.resources.strings
@@ -28,6 +29,7 @@ import kotlinx.coroutines.flow.update
 
 class SessionService : Service() {
     private val sessions = hashMapOf<SessionId, TerminalSession>()
+    private val remoteShells = hashMapOf<SessionId, RemoteShell>()
     private val sessionWorkDirs = mutableMapOf<SessionId, SessionPwd>()
     private val _sessionList = MutableStateFlow<List<SessionId>>(emptyList())
     val sessionList = _sessionList.asStateFlow()
@@ -59,6 +61,66 @@ class SessionService : Service() {
         fun getSession(id: SessionId): TerminalSession? {
             return sessions[id]
         }
+
+        /**
+         * Creates (or reuses) a session whose streams are [shell], an already connected external shell such as SSH.
+         *
+         * When the tab already exists the new shell is closed and the command is typed into the running session
+         * instead, so pressing Run twice reuses the same tab.
+         */
+        fun createRemoteSession(
+            id: SessionId,
+            client: TerminalSessionClient,
+            shell: RemoteShell,
+            startPath: String?,
+            command: String?,
+        ): SessionInfo {
+            sessions[id]?.let { existing ->
+                shell.close()
+                if (!command.isNullOrBlank()) {
+                    existing.write(buildRemoteCommand(startPath, command))
+                }
+                return SessionInfo(id, startPath ?: "/", existing)
+            }
+
+            val session =
+                TerminalSession(
+                    "/system/bin/sh",
+                    "/",
+                    arrayOf<String>(),
+                    arrayOf<String>(),
+                    Settings.terminal_scrollback_buffer,
+                    client,
+                )
+            session.setExternalStreams(shell.input, shell.output) { columns, rows ->
+                shell.resize(columns, rows)
+            }
+
+            if (!startPath.isNullOrBlank()) {
+                session.write("cd ${quoteForShell(startPath)}\n")
+            }
+            if (!command.isNullOrBlank()) {
+                session.write("$command\n")
+            }
+
+            remoteShells[id] = shell
+            sessions[id] = session
+            sessionWorkDirs[id] = startPath ?: "/"
+            _sessionList.update { list -> if (id in list) list else list + id }
+            updateNotification()
+
+            return SessionInfo(id, startPath ?: "/", session)
+        }
+
+        private fun buildRemoteCommand(startPath: String?, command: String): String {
+            return if (startPath.isNullOrBlank()) {
+                "$command\n"
+            } else {
+                "cd ${quoteForShell(startPath)} && $command\n"
+            }
+        }
+
+        private fun quoteForShell(value: String): String = "'" + value.replace("'", "'\\''") + "'"
 
         fun getSessionInfoByPwd(pwd: SessionPwd): SessionInfo? {
             return sessionWorkDirs.keys
@@ -98,6 +160,7 @@ class SessionService : Service() {
                 }
             }
             sessions.remove(id)
+            remoteShells.remove(id)?.close()
             _sessionList.update { list -> list - id }
             sessionWorkDirs.remove(id)
             guestCwds.remove(id)
@@ -121,6 +184,7 @@ class SessionService : Service() {
 
             sessions[newId] = session
             sessionWorkDirs[newId] = pwd
+            remoteShells.remove(oldId)?.let { remoteShells[newId] = it }
 
             guestCwds.remove(oldId)?.let { guestCwds[newId] = it }
 

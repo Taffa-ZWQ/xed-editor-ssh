@@ -1,5 +1,6 @@
 package com.rk.ssh
 
+import android.content.Intent
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -27,11 +28,11 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.rk.activities.main.MainActivity
+import com.rk.activities.terminal.Terminal
 import com.rk.components.compose.preferences.base.PreferenceLayout
 import com.rk.resources.drawables
 import com.rk.resources.getString
 import com.rk.resources.strings
-import com.rk.ssh.terminal.SshTerminalActivity
 import com.rk.utils.toast
 import kotlinx.coroutines.launch
 
@@ -101,7 +102,9 @@ fun SshConnectionsScreen() {
                             IconButton(
                                 onClick = {
                                     context.startActivity(
-                                        SshTerminalActivity.intent(context, connection.id)
+                                        Intent(context, Terminal::class.java)
+                                            .putExtra(Terminal.EXTRA_SSH_CONNECTION, connection.id)
+                                            .putExtra(Terminal.EXTRA_SSH_NAME, connection.label.ifBlank { "SSH" })
                                     )
                                 }
                             ) {

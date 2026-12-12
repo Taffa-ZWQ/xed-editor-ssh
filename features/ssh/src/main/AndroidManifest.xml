@@ -1,11 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <application>
-        <activity
-            android:name="com.rk.ssh.terminal.SshTerminalActivity"
-            android:exported="false"
-            android:label="SSH Terminal"
-            android:launchMode="singleTask"
-            android:windowSoftInputMode="adjustResize|stateVisible" />
-    </application>
+    <!-- SSH terminals are hosted by the terminal feature activity, so nothing is declared here. -->
+    <application />
 </manifest>
