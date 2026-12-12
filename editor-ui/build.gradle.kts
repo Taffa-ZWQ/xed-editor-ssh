@@ -28,6 +28,7 @@ dependencies {
     api(project(":editor-core"))
 
     implementation(libs.sorax.editor)
+    implementation(libs.sorax.language.textmate)
 
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.compose.ui)

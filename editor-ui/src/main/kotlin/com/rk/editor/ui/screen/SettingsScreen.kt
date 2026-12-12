@@ -76,16 +76,16 @@ public fun SettingsScreen(
                 Text(text = "\u2190", color = palette.text, fontSize = 14.sp)
             }
 
-            Text(text = "Settings", color = palette.text, fontSize = 12.sp)
+            Text(text = "设置", color = palette.text, fontSize = 12.sp)
         }
 
         Box(Modifier.fillMaxWidth().height(1.dp).background(palette.border))
 
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-            SectionHeader(text = "APPEARANCE", palette = palette)
+            SectionHeader(text = "外观", palette = palette)
 
             Text(
-                text = "Color theme",
+                text = "配色主题",
                 color = palette.text,
                 fontSize = 11.sp,
                 modifier = Modifier.padding(start = 14.dp, bottom = 4.dp),
@@ -100,10 +100,10 @@ public fun SettingsScreen(
                 )
             }
 
-            SectionHeader(text = "EXPLORER", palette = palette)
+            SectionHeader(text = "资源管理器", palette = palette)
 
             SliderRow(
-                label = "Sidebar width",
+                label = "侧边栏宽度",
                 value = settings.sidebarWidth.toFloat(),
                 valueRange = EditorSettings.MIN_SIDEBAR_WIDTH.toFloat()..EditorSettings.MAX_SIDEBAR_WIDTH.toFloat(),
                 steps = EditorSettings.SIDEBAR_WIDTH_STEPS,
@@ -112,10 +112,10 @@ public fun SettingsScreen(
                 onValueChange = { onChange(settings.copy(sidebarWidth = it.roundToInt())) },
             )
 
-            SectionHeader(text = "EDITOR", palette = palette)
+            SectionHeader(text = "编辑器", palette = palette)
 
             SliderRow(
-                label = "Font size",
+                label = "字号",
                 value = settings.fontSize,
                 valueRange = EditorSettings.MIN_FONT_SIZE..EditorSettings.MAX_FONT_SIZE,
                 steps = EditorSettings.FONT_SIZE_STEPS,
@@ -125,14 +125,14 @@ public fun SettingsScreen(
             )
 
             SwitchRow(
-                label = "Line numbers",
+                label = "显示行号",
                 checked = settings.showLineNumbers,
                 palette = palette,
                 onCheckedChange = { onChange(settings.copy(showLineNumbers = it)) },
             )
 
             SwitchRow(
-                label = "Word wrap",
+                label = "自动换行",
                 checked = settings.wordWrap,
                 palette = palette,
                 onCheckedChange = { onChange(settings.copy(wordWrap = it)) },
@@ -143,7 +143,7 @@ public fun SettingsScreen(
             Box(Modifier.fillMaxWidth().height(1.dp).background(palette.border))
 
             Text(
-                text = "Xed Lite \u00B7 settings are saved automatically",
+                text = "Xed Lite \u00B7 设置会自动保存",
                 color = palette.textMuted,
                 fontSize = 9.sp,
                 modifier = Modifier.padding(14.dp),

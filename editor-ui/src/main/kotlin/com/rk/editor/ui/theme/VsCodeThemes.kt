@@ -8,7 +8,7 @@ public object VsCodeThemes {
     public val Dark: EditorTheme =
         EditorTheme(
             id = "vscode-dark",
-            displayName = "VS Code Dark+",
+            displayName = "VS Code 深色",
             dark = true,
             palette =
                 EditorPalette(
@@ -38,7 +38,7 @@ public object VsCodeThemes {
     public val Light: EditorTheme =
         EditorTheme(
             id = "vscode-light",
-            displayName = "VS Code Light+",
+            displayName = "VS Code 浅色",
             dark = false,
             palette =
                 EditorPalette(

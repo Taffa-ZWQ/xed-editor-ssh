@@ -43,6 +43,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
@@ -57,10 +58,14 @@ import com.rk.editor.ui.controller.EditorController
 import com.rk.editor.ui.settings.EditorSettings
 import com.rk.editor.ui.state.EditorUiState
 import com.rk.editor.ui.state.OpenDocument
+import com.rk.editor.ui.syntax.Languages
+import com.rk.editor.ui.syntax.TextMateSupport
 import com.rk.editor.ui.theme.EditorPalette
 import com.rk.editor.ui.theme.EditorThemes
 import com.rk.editor.ui.theme.SoraColorScheme
 import io.github.rosemoe.sora.widget.CodeEditor
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /** Fixed width of the vertical activity bar; it never collapses so the explorer stays one tap away. */
 private val ACTIVITY_BAR_WIDTH = 34.dp
@@ -69,10 +74,10 @@ private val ACTIVITY_BAR_WIDTH = 34.dp
 private val TREE_INDENT = 12.dp
 
 /**
- * VS Code style editor shell.
+ * VS Code 风格编辑器外壳。
  *
- * Layout is `activity bar | explorer | code`. The activity bar is always visible and toggles the explorer; the explorer
- * width is configured from the settings page rather than dragged. The gear in the status bar opens [SettingsScreen].
+ * 布局为“活动栏 / 资源管理器 / 代码区”。活动栏常驻，侧边栏宽度在设置页调整。
+ * 的齿轮进入设置页，右侧显示当前文件的语言与保存状态。
  */
 @Composable
 public fun EditorScreen(
@@ -112,6 +117,9 @@ public fun EditorScreen(
         )
         return
     }
+
+    val session = state.activePath?.let { controller.session(it) }
+    val activeScope = remember(state.activePath) { state.active?.let { Languages.scopeFor(it.title) } }
 
     Row(
         modifier =
@@ -153,13 +161,14 @@ public fun EditorScreen(
 
             Box(Modifier.fillMaxWidth().height(1.dp).background(palette.border))
 
-            val session = state.activePath?.let { controller.session(it) }
             Box(Modifier.weight(1f)) {
                 if (session == null) {
                     EmptyState(palette)
                 } else {
                     CodeSurface(
                         session = session,
+                        scope = activeScope,
+                        themeDark = theme.dark,
                         palette = palette,
                         settings = settings,
                         onReady = { editor = it },
@@ -172,6 +181,7 @@ public fun EditorScreen(
 
             StatusBar(
                 state = state,
+                languageName = Languages.displayName(activeScope),
                 palette = palette,
                 onSave = { editor?.getText()?.toString()?.let { controller.saveFromText(it) } },
                 onReload = { controller.reload() },
@@ -181,18 +191,14 @@ public fun EditorScreen(
     }
 }
 
-/**
- * Always-visible strip on the far left; it only ever toggles the explorer, never disappears itself.
- */
+/** 常驻在左侧的竖条，只负责开关资源管理器，自己永远不会消失。 */
 @Composable
 private fun ActivityBar(
     expanded: Boolean,
     palette: EditorPalette,
     onToggle: () -> Unit,
 ) {
-    Box(
-        modifier = Modifier.width(ACTIVITY_BAR_WIDTH).fillMaxHeight().background(palette.sidebar),
-    ) {
+    Box(modifier = Modifier.width(ACTIVITY_BAR_WIDTH).fillMaxHeight().background(palette.sidebar)) {
         Box(
             modifier = Modifier.fillMaxWidth().height(40.dp).clickable(onClick = onToggle),
             contentAlignment = Alignment.Center,
@@ -206,11 +212,7 @@ private fun ActivityBar(
                 )
             }
 
-            Text(
-                text = "\u2630",
-                color = if (expanded) palette.text else palette.textMuted,
-                fontSize = 14.sp,
-            )
+            Text(text = "\u2630", color = if (expanded) palette.text else palette.textMuted, fontSize = 14.sp)
         }
     }
 }
@@ -229,7 +231,7 @@ private fun Sidebar(
             modifier = Modifier.fillMaxWidth().padding(start = 10.dp, end = 4.dp, top = 6.dp, bottom = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(text = "EXPLORER", color = palette.textMuted, fontSize = 9.sp, modifier = Modifier.weight(1f))
+            Text(text = "资源管理器", color = palette.textMuted, fontSize = 10.sp, modifier = Modifier.weight(1f))
 
             Box(
                 modifier = Modifier.size(20.dp).clickable(onClick = onRefresh),
@@ -351,7 +353,7 @@ private fun TabItem(
 
         Icon(
             imageVector = Icons.Filled.Close,
-            contentDescription = "Close",
+            contentDescription = "关闭",
             tint = palette.textMuted,
             modifier = Modifier.size(13.dp).clickable { onClose(document.path) },
         )
@@ -369,28 +371,34 @@ private data class CodeStyleKey(val fontSize: Float, val lineNumbers: Boolean, v
 @Composable
 private fun CodeSurface(
     session: EditorSession,
+    scope: String?,
+    themeDark: Boolean,
     palette: EditorPalette,
     settings: EditorSettings,
     onReady: (CodeEditor) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val context = LocalContext.current
     val latestOnReady by rememberUpdatedState(onReady)
 
     key(session.file.path) {
         val scheme = remember { SoraColorScheme(palette) }
         var lastStyle by remember { mutableStateOf(CodeStyleKey.of(settings)) }
+        var editorRef by remember { mutableStateOf<CodeEditor?>(null) }
+        var appliedScope by remember { mutableStateOf<String?>(null) }
 
         AndroidView(
             modifier = modifier,
             onRelease = { view -> view.release() },
-            factory = { context ->
-                CodeEditor(context).apply {
+            factory = { ctx ->
+                CodeEditor(ctx).apply {
                     setColorScheme(scheme)
                     setText(session.document.text)
                     setTextSize(settings.fontSize)
                     setLineNumberEnabled(settings.showLineNumbers)
                     setWordwrap(settings.wordWrap)
                     setEditable(true)
+                    editorRef = this
                     latestOnReady(this)
                 }
             },
@@ -406,19 +414,42 @@ private fun CodeSurface(
                 }
             },
         )
+
+        LaunchedEffect(themeDark) {
+            val dark = themeDark
+            withContext(Dispatchers.IO) { TextMateSupport.ensureLoaded(context) }
+            TextMateSupport.applyTheme(dark)
+        }
+
+        LaunchedEffect(editorRef, scope) {
+            val editor = editorRef ?: return@LaunchedEffect
+            val target = scope ?: return@LaunchedEffect
+            if (appliedScope == target) return@LaunchedEffect
+
+            val language =
+                withContext(Dispatchers.IO) {
+                    if (TextMateSupport.ensureLoaded(context)) TextMateSupport.createLanguage(target) else null
+                }
+
+            if (language != null) {
+                editor.setEditorLanguage(language)
+                appliedScope = target
+            }
+        }
     }
 }
 
 @Composable
 private fun EmptyState(palette: EditorPalette) {
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        Text(text = "\u2630  Pick a file from the explorer", color = palette.textMuted, fontSize = 11.sp)
+        Text(text = "从左侧资源管理器中选择文件", color = palette.textMuted, fontSize = 12.sp)
     }
 }
 
 @Composable
 private fun StatusBar(
     state: EditorUiState,
+    languageName: String,
     palette: EditorPalette,
     onSave: () -> Unit,
     onReload: () -> Unit,
@@ -430,7 +461,7 @@ private fun StatusBar(
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
         Text(
-            text = state.activePath ?: "No file open",
+            text = state.activePath ?: "未打开文件",
             color = Color.White,
             fontSize = 9.sp,
             fontFamily = FontFamily.Monospace,
@@ -440,11 +471,20 @@ private fun StatusBar(
         )
 
         Row(verticalAlignment = Alignment.CenterVertically) {
-            StatusAction(label = "save", onClick = onSave)
-            StatusAction(label = "reload", onClick = onReload)
+            Text(
+                text = languageName,
+                color = Color.White.copy(alpha = 0.85f),
+                fontSize = 9.sp,
+                modifier = Modifier.padding(end = 6.dp),
+            )
+
+            StatusAction(label = "保存", onClick = onSave)
+            StatusAction(label = "重载", onClick = onReload)
+
             if (state.activeIsDirty) {
                 Text(text = "\u25CF", color = Color.White, fontSize = 9.sp, modifier = Modifier.padding(end = 6.dp))
             }
+
             StatusAction(label = "\u2699", onClick = onOpenSettings)
         }
     }
