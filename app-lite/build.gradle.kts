@@ -4,6 +4,14 @@ plugins {
     alias(libs.plugins.ktfmt)
 }
 
+/**
+ * Debug builds are signed with a keystore committed to the repository.
+ *
+ * Relying on the auto-generated `~/.android/debug.keystore` means every CI run signs with a different key, so each build
+ * has to be uninstalled before the next one installs. Pinning the keystore keeps the signature stable across runs.
+ */
+val pinnedKeystore: File = rootProject.file("ci/debug.keystore")
+
 android {
     namespace = "com.rk.xedlite"
     compileSdk = 37
@@ -20,9 +28,23 @@ android {
         }
     }
 
+    signingConfigs {
+        if (pinnedKeystore.exists()) {
+            create("pinned") {
+                storeFile = pinnedKeystore
+                storePassword = "android"
+                keyAlias = "androiddebugkey"
+                keyPassword = "android"
+            }
+        }
+    }
+
     buildTypes {
         debug {
             applicationIdSuffix = ".debug"
+            if (pinnedKeystore.exists()) {
+                signingConfig = signingConfigs.getByName("pinned")
+            }
         }
         release {
             isMinifyEnabled = true
