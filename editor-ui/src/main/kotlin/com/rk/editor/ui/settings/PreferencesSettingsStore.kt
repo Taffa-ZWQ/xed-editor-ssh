@@ -1,0 +1,46 @@
+package com.rk.editor.ui.settings
+
+import android.content.Context
+import com.rk.editor.ui.theme.EditorThemes
+
+/**
+ * [SettingsStore] backed by SharedPreferences.
+ *
+ * Every read is defensive: a missing or malformed value falls back to the corresponding default instead of throwing, so
+ * a corrupted preference file cannot brick the editor.
+ */
+public class PreferencesSettingsStore(
+    context: Context,
+    fileName: String = "xed-settings",
+) : SettingsStore {
+    private val prefs = context.applicationContext.getSharedPreferences(fileName, Context.MODE_PRIVATE)
+
+    override fun load(): EditorSettings {
+        val defaults = EditorSettings()
+        return EditorSettings(
+                themeId = prefs.getString(KEY_THEME, defaults.themeId) ?: defaults.themeId,
+                fontSize = prefs.getFloat(KEY_FONT_SIZE, defaults.fontSize),
+                showLineNumbers = prefs.getBoolean(KEY_LINE_NUMBERS, defaults.showLineNumbers),
+                wordWrap = prefs.getBoolean(KEY_WORD_WRAP, defaults.wordWrap),
+            )
+            .normalized()
+    }
+
+    override fun save(settings: EditorSettings): Unit {
+        val normalized = settings.normalized()
+        prefs
+            .edit()
+            .putString(KEY_THEME, normalized.themeId.ifEmpty { EditorThemes.DEFAULT_ID })
+            .putFloat(KEY_FONT_SIZE, normalized.fontSize)
+            .putBoolean(KEY_LINE_NUMBERS, normalized.showLineNumbers)
+            .putBoolean(KEY_WORD_WRAP, normalized.wordWrap)
+            .apply()
+    }
+
+    private companion object {
+        const val KEY_THEME: String = "theme"
+        const val KEY_FONT_SIZE: String = "fontSize"
+        const val KEY_LINE_NUMBERS: String = "showLineNumbers"
+        const val KEY_WORD_WRAP: String = "wordWrap"
+    }
+}

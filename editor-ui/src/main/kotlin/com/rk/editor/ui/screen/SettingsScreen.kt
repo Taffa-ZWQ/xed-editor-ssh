@@ -1,0 +1,238 @@
+package com.rk.editor.ui.screen
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.rk.editor.ui.settings.EditorSettings
+import com.rk.editor.ui.theme.EditorPalette
+import com.rk.editor.ui.theme.EditorTheme
+import com.rk.editor.ui.theme.EditorThemes
+import kotlin.math.roundToInt
+
+/**
+ * Full-screen settings page.
+ *
+ * The screen is stateless: it renders [settings] and reports every change through [onChange], so the caller decides how
+ * (and whether) to persist them.
+ */
+@Composable
+public fun SettingsScreen(
+    settings: EditorSettings,
+    onBack: () -> Unit,
+    onChange: (EditorSettings) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val theme = EditorThemes.resolve(settings.themeId)
+    val palette = theme.palette
+
+    val revision by EditorThemes.revision.collectAsState()
+    val themes = remember(revision) { EditorThemes.all() }
+
+    Column(
+        modifier =
+            modifier
+                .fillMaxSize()
+                .background(palette.background)
+                .windowInsetsPadding(WindowInsets.safeDrawing),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().height(34.dp).background(palette.panel),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                modifier = Modifier.fillMaxHeight().clickable(onClick = onBack).padding(horizontal = 11.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(text = "\u2190", color = palette.text, fontSize = 14.sp)
+            }
+
+            Text(text = "Settings", color = palette.text, fontSize = 12.sp)
+        }
+
+        Box(Modifier.fillMaxWidth().height(1.dp).background(palette.border))
+
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+            SectionHeader(text = "APPEARANCE", palette = palette)
+
+            Text(
+                text = "Color theme",
+                color = palette.text,
+                fontSize = 11.sp,
+                modifier = Modifier.padding(start = 14.dp, bottom = 4.dp),
+            )
+
+            themes.forEach { candidate ->
+                ThemeRow(
+                    theme = candidate,
+                    selected = candidate.id == settings.themeId,
+                    palette = palette,
+                    onClick = { onChange(settings.copy(themeId = candidate.id)) },
+                )
+            }
+
+            SectionHeader(text = "EDITOR", palette = palette)
+
+            SliderRow(
+                label = "Font size",
+                value = settings.fontSize,
+                palette = palette,
+                onValueChange = { onChange(settings.copy(fontSize = it)) },
+            )
+
+            SwitchRow(
+                label = "Line numbers",
+                checked = settings.showLineNumbers,
+                palette = palette,
+                onCheckedChange = { onChange(settings.copy(showLineNumbers = it)) },
+            )
+
+            SwitchRow(
+                label = "Word wrap",
+                checked = settings.wordWrap,
+                palette = palette,
+                onCheckedChange = { onChange(settings.copy(wordWrap = it)) },
+            )
+
+            Spacer(Modifier.height(16.dp))
+
+            Box(Modifier.fillMaxWidth().height(1.dp).background(palette.border))
+
+            Text(
+                text = "Xed Lite \u00B7 settings are saved automatically",
+                color = palette.textMuted,
+                fontSize = 9.sp,
+                modifier = Modifier.padding(14.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun SectionHeader(text: String, palette: EditorPalette) {
+    Text(
+        text = text,
+        color = palette.textMuted,
+        fontSize = 9.sp,
+        modifier = Modifier.fillMaxWidth().padding(start = 14.dp, top = 16.dp, bottom = 6.dp),
+    )
+}
+
+@Composable
+private fun ThemeRow(
+    theme: EditorTheme,
+    selected: Boolean,
+    palette: EditorPalette,
+    onClick: () -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 9.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Row {
+            listOf(theme.palette.background, theme.palette.keyword, theme.palette.string, theme.palette.comment)
+                .forEach { swatch -> Box(Modifier.size(11.dp).background(swatch)) }
+        }
+
+        Spacer(Modifier.width(11.dp))
+
+        Text(text = theme.displayName, color = palette.text, fontSize = 12.sp, modifier = Modifier.weight(1f))
+
+        if (selected) {
+            Text(text = "\u2713", color = palette.accent, fontSize = 12.sp)
+        }
+    }
+}
+
+@Composable
+private fun SliderRow(
+    label: String,
+    value: Float,
+    palette: EditorPalette,
+    onValueChange: (Float) -> Unit,
+) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(text = label, color = palette.text, fontSize = 12.sp, modifier = Modifier.weight(1f))
+            Text(
+                text = "${value.roundToInt()} sp",
+                color = palette.textMuted,
+                fontSize = 10.sp,
+                fontFamily = FontFamily.Monospace,
+            )
+        }
+
+        Slider(
+            value = value,
+            onValueChange = onValueChange,
+            valueRange = EditorSettings.MIN_FONT_SIZE..EditorSettings.MAX_FONT_SIZE,
+            steps = EditorSettings.FONT_SIZE_STEPS,
+            colors =
+                SliderDefaults.colors(
+                    thumbColor = palette.accent,
+                    activeTrackColor = palette.accent,
+                    inactiveTrackColor = palette.border,
+                ),
+        )
+    }
+}
+
+@Composable
+private fun SwitchRow(
+    label: String,
+    checked: Boolean,
+    palette: EditorPalette,
+    onCheckedChange: (Boolean) -> Unit,
+) {
+    Row(
+        modifier =
+            Modifier.fillMaxWidth()
+                .clickable { onCheckedChange(!checked) }
+                .padding(horizontal = 14.dp, vertical = 7.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(text = label, color = palette.text, fontSize = 12.sp, modifier = Modifier.weight(1f))
+
+        Switch(
+            checked = checked,
+            onCheckedChange = onCheckedChange,
+            modifier = Modifier.scale(0.75f),
+            colors =
+                SwitchDefaults.colors(
+                    checkedThumbColor = palette.panel,
+                    checkedTrackColor = palette.accent,
+                    uncheckedThumbColor = palette.textMuted,
+                    uncheckedTrackColor = palette.panel,
+                ),
+        )
+    }
+}

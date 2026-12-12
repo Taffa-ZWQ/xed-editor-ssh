@@ -1,6 +1,7 @@
 package com.rk.editor.ui.state
 
 import androidx.compose.runtime.Immutable
+import com.rk.editor.ui.settings.EditorSettings
 
 /** One entry in the tab strip. */
 @Immutable
@@ -16,7 +17,7 @@ public data class OpenDocument(
 public data class EditorUiState(
     val documents: List<OpenDocument> = emptyList(),
     val activePath: String? = null,
-    val themeId: String = "vscode-dark",
+    val settings: EditorSettings = EditorSettings(),
     val statusMessage: String? = null,
 ) {
     /** The document currently shown in the code surface, if any. */
@@ -24,4 +25,7 @@ public data class EditorUiState(
 
     /** True when the active document has unsaved edits. */
     public val activeIsDirty: Boolean get() = active?.dirty == true
+
+    /** Id of the theme currently in use. */
+    public val themeId: String get() = settings.themeId
 }

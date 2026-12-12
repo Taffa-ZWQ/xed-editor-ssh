@@ -4,9 +4,10 @@ import com.rk.editor.core.io.FileSource
 import com.rk.editor.core.session.EditorSession
 import com.rk.editor.core.session.SaveResult
 import com.rk.editor.core.session.SessionRegistry
+import com.rk.editor.ui.settings.EditorSettings
+import com.rk.editor.ui.settings.SettingsStore
 import com.rk.editor.ui.state.EditorUiState
 import com.rk.editor.ui.state.OpenDocument
-import com.rk.editor.ui.theme.EditorThemes
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -15,11 +16,15 @@ import kotlinx.coroutines.flow.asStateFlow
  * Owns [SessionRegistry] and exposes an immutable [EditorUiState] for Compose.
  *
  * The controller is UI-framework agnostic apart from the state container: it can be driven from an Activity, a
- * ViewModel or a test without touching Sora.
+ * ViewModel or a test without touching Sora. When a [SettingsStore] is supplied, [updateSettings] persists every change
+ * immediately.
  */
-public class EditorController(private val registry: SessionRegistry = SessionRegistry()) {
+public class EditorController(
+    private val registry: SessionRegistry = SessionRegistry(),
+    private val settingsStore: SettingsStore? = null,
+) {
     private val stateFlow: MutableStateFlow<EditorUiState> =
-        MutableStateFlow(EditorUiState(themeId = EditorThemes.DEFAULT_ID))
+        MutableStateFlow(EditorUiState(settings = settingsStore?.load()?.normalized() ?: EditorSettings()))
 
     /** Observable editor state. */
     public val state: StateFlow<EditorUiState> = stateFlow.asStateFlow()
@@ -119,10 +124,21 @@ public class EditorController(private val registry: SessionRegistry = SessionReg
         syncDirty(session)
     }
 
-    /** Switches the active theme by id. */
-    public fun setTheme(id: String): Unit {
-        stateFlow.value = stateFlow.value.copy(themeId = id)
+    /** Replaces the whole settings object and persists it. */
+    public fun setSettings(settings: EditorSettings): Unit {
+        val normalized = settings.normalized()
+        if (stateFlow.value.settings == normalized) return
+        stateFlow.value = stateFlow.value.copy(settings = normalized)
+        settingsStore?.save(normalized)
     }
+
+    /** Applies [transform] to the current settings and persists the result. */
+    public fun updateSettings(transform: (EditorSettings) -> EditorSettings): Unit {
+        setSettings(transform(stateFlow.value.settings))
+    }
+
+    /** Switches the active theme by id. */
+    public fun setTheme(id: String): Unit = updateSettings { it.copy(themeId = id) }
 
     /** Shows a transient message in the status bar. */
     public fun setMessage(message: String?): Unit {

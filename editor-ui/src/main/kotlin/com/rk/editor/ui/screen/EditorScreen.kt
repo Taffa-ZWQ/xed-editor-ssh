@@ -57,6 +57,7 @@ import androidx.core.view.WindowCompat
 import com.rk.editor.core.io.FileSource
 import com.rk.editor.core.session.EditorSession
 import com.rk.editor.ui.controller.EditorController
+import com.rk.editor.ui.settings.EditorSettings
 import com.rk.editor.ui.state.EditorUiState
 import com.rk.editor.ui.state.OpenDocument
 import com.rk.editor.ui.theme.EditorPalette
@@ -74,8 +75,8 @@ private val HANDLE_WIDTH = 6.dp
 /**
  * VS Code style editor shell.
  *
- * The explorer can be collapsed with the menu button in the tab strip and resized by dragging the divider between the
- * explorer and the code surface.
+ * The explorer can be collapsed with the menu button in the tab strip and resized by dragging the divider. The gear in
+ * the status bar opens [SettingsScreen].
  */
 @Composable
 public fun EditorScreen(
@@ -85,7 +86,8 @@ public fun EditorScreen(
     startWithSidebar: Boolean = true,
 ) {
     val state by controller.state.collectAsState()
-    val theme = EditorThemes.resolve(state.themeId)
+    val settings = state.settings
+    val theme = EditorThemes.resolve(settings.themeId)
     val palette = theme.palette
     val view = LocalView.current
     val density = LocalDensity.current
@@ -104,6 +106,7 @@ public fun EditorScreen(
 
     var editor by remember { mutableStateOf<CodeEditor?>(null) }
     var showSidebar by rememberSaveable { mutableStateOf(startWithSidebar) }
+    var showSettings by rememberSaveable { mutableStateOf(false) }
     var sidebarWidthDp by rememberSaveable { mutableStateOf(SIDEBAR_DEFAULT_DP) }
 
     val resizeState = rememberDraggableState { delta ->
@@ -111,72 +114,81 @@ public fun EditorScreen(
         sidebarWidthDp = (sidebarWidthDp + deltaDp).coerceIn(SIDEBAR_MIN_DP, SIDEBAR_MAX_DP)
     }
 
-    Row(
-        modifier =
-            modifier
-                .fillMaxSize()
-                .background(palette.background)
-                .windowInsetsPadding(WindowInsets.safeDrawing),
-    ) {
-        if (showSidebar) {
-            Sidebar(
-                width = sidebarWidthDp.dp,
-                canGoUp = dirStack.size > 1,
-                entries = entries,
-                palette = palette,
-                onUp = { dirStack = dirStack.dropLast(1) },
-                onNavigate = { dirStack = dirStack + it },
-                onOpen = { controller.open(it) },
-            )
+    if (showSettings) {
+        SettingsScreen(
+            settings = settings,
+            onBack = { showSettings = false },
+            onChange = { controller.setSettings(it) },
+            modifier = modifier,
+        )
+    } else {
+        Row(
+            modifier =
+                modifier
+                    .fillMaxSize()
+                    .background(palette.background)
+                    .windowInsetsPadding(WindowInsets.safeDrawing),
+        ) {
+            if (showSidebar) {
+                Sidebar(
+                    width = sidebarWidthDp.dp,
+                    canGoUp = dirStack.size > 1,
+                    entries = entries,
+                    palette = palette,
+                    onUp = { dirStack = dirStack.dropLast(1) },
+                    onNavigate = { dirStack = dirStack + it },
+                    onOpen = { controller.open(it) },
+                )
 
-            Box(
-                modifier =
-                    Modifier.fillMaxHeight()
-                        .width(HANDLE_WIDTH)
-                        .draggable(orientation = Orientation.Horizontal, state = resizeState),
-                contentAlignment = Alignment.Center,
-            ) {
-                Box(Modifier.fillMaxHeight().width(1.dp).background(palette.border))
-            }
-        } else {
-            Box(Modifier.width(1.dp).fillMaxHeight().background(palette.border))
-        }
-
-        Column(Modifier.weight(1f).fillMaxHeight()) {
-            TabStrip(
-                state = state,
-                palette = palette,
-                onToggleSidebar = { showSidebar = !showSidebar },
-                onSelect = { controller.select(it) },
-                onClose = { controller.close(it) },
-            )
-
-            Box(Modifier.fillMaxWidth().height(1.dp).background(palette.border))
-
-            val session = state.activePath?.let { controller.session(it) }
-            Box(Modifier.weight(1f)) {
-                if (session == null) {
-                    EmptyState(palette)
-                } else {
-                    CodeSurface(
-                        session = session,
-                        palette = palette,
-                        onReady = { editor = it },
-                        modifier = Modifier.fillMaxSize(),
-                    )
+                Box(
+                    modifier =
+                        Modifier.fillMaxHeight()
+                            .width(HANDLE_WIDTH)
+                            .draggable(orientation = Orientation.Horizontal, state = resizeState),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Box(Modifier.fillMaxHeight().width(1.dp).background(palette.border))
                 }
+            } else {
+                Box(Modifier.width(1.dp).fillMaxHeight().background(palette.border))
             }
 
-            Box(Modifier.fillMaxWidth().height(1.dp).background(palette.border))
+            Column(Modifier.weight(1f).fillMaxHeight()) {
+                TabStrip(
+                    state = state,
+                    palette = palette,
+                    onToggleSidebar = { showSidebar = !showSidebar },
+                    onSelect = { controller.select(it) },
+                    onClose = { controller.close(it) },
+                )
 
-            StatusBar(
-                state = state,
-                themeName = theme.displayName,
-                palette = palette,
-                onSave = { editor?.getText()?.toString()?.let { controller.saveFromText(it) } },
-                onReload = { controller.reload() },
-                onCycleTheme = { controller.setTheme(nextThemeId(state.themeId)) },
-            )
+                Box(Modifier.fillMaxWidth().height(1.dp).background(palette.border))
+
+                val session = state.activePath?.let { controller.session(it) }
+                Box(Modifier.weight(1f)) {
+                    if (session == null) {
+                        EmptyState(palette)
+                    } else {
+                        CodeSurface(
+                            session = session,
+                            palette = palette,
+                            settings = settings,
+                            onReady = { editor = it },
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    }
+                }
+
+                Box(Modifier.fillMaxWidth().height(1.dp).background(palette.border))
+
+                StatusBar(
+                    state = state,
+                    palette = palette,
+                    onSave = { editor?.getText()?.toString()?.let { controller.saveFromText(it) } },
+                    onReload = { controller.reload() },
+                    onOpenSettings = { showSettings = true },
+                )
+            }
         }
     }
 }
@@ -319,10 +331,19 @@ private fun TabItem(
     }
 }
 
+/** Values that require a Sora relayout, diffed to avoid re-laying out on every recomposition. */
+private data class CodeStyleKey(val fontSize: Float, val lineNumbers: Boolean, val wordWrap: Boolean) {
+    companion object {
+        fun of(settings: EditorSettings): CodeStyleKey =
+            CodeStyleKey(settings.fontSize, settings.showLineNumbers, settings.wordWrap)
+    }
+}
+
 @Composable
 private fun CodeSurface(
     session: EditorSession,
     palette: EditorPalette,
+    settings: EditorSettings,
     onReady: (CodeEditor) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -330,6 +351,7 @@ private fun CodeSurface(
 
     key(session.file.path) {
         val scheme = remember { SoraColorScheme(palette) }
+        var lastStyle by remember { mutableStateOf(CodeStyleKey.of(settings)) }
 
         AndroidView(
             modifier = modifier,
@@ -337,15 +359,25 @@ private fun CodeSurface(
             factory = { context ->
                 CodeEditor(context).apply {
                     setColorScheme(scheme)
-                    setTextSize(13f)
-                    setWordwrap(false)
-                    setLineNumberEnabled(true)
-                    setEditable(true)
                     setText(session.document.text)
+                    setTextSize(settings.fontSize)
+                    setLineNumberEnabled(settings.showLineNumbers)
+                    setWordwrap(settings.wordWrap)
+                    setEditable(true)
                     latestOnReady(this)
                 }
             },
-            update = { scheme.setPalette(palette) },
+            update = { view ->
+                scheme.setPalette(palette)
+
+                val style = CodeStyleKey.of(settings)
+                if (style != lastStyle) {
+                    view.setTextSize(settings.fontSize)
+                    view.setLineNumberEnabled(settings.showLineNumbers)
+                    view.setWordwrap(settings.wordWrap)
+                    lastStyle = style
+                }
+            },
         )
     }
 }
@@ -360,11 +392,10 @@ private fun EmptyState(palette: EditorPalette) {
 @Composable
 private fun StatusBar(
     state: EditorUiState,
-    themeName: String,
     palette: EditorPalette,
     onSave: () -> Unit,
     onReload: () -> Unit,
-    onCycleTheme: () -> Unit,
+    onOpenSettings: () -> Unit,
 ) {
     Row(
         modifier = Modifier.fillMaxWidth().height(24.dp).background(palette.accent),
@@ -384,10 +415,10 @@ private fun StatusBar(
         Row(verticalAlignment = Alignment.CenterVertically) {
             StatusAction(label = "save", onClick = onSave)
             StatusAction(label = "reload", onClick = onReload)
-            StatusAction(label = themeName, onClick = onCycleTheme)
             if (state.activeIsDirty) {
-                Text(text = "\u25CF", color = Color.White, fontSize = 9.sp, modifier = Modifier.padding(end = 8.dp))
+                Text(text = "\u25CF", color = Color.White, fontSize = 9.sp, modifier = Modifier.padding(end = 6.dp))
             }
+            StatusAction(label = "\u2699", onClick = onOpenSettings)
         }
     }
 }
@@ -400,14 +431,6 @@ private fun StatusAction(label: String, onClick: () -> Unit) {
         fontSize = 9.sp,
         modifier = Modifier.clickable(onClick = onClick).padding(horizontal = 7.dp),
     )
-}
-
-private fun nextThemeId(current: String): String {
-    val all = EditorThemes.all()
-    if (all.isEmpty()) return current
-    val index = all.indexOfFirst { it.id == current }
-    val next = if (index < 0) 0 else (index + 1) % all.size
-    return all[next].id
 }
 
 /** Walks the context chain until the hosting [Activity] is found. */

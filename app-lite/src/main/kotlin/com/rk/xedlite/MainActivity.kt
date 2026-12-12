@@ -6,6 +6,7 @@ import androidx.activity.compose.setContent
 import com.rk.editor.core.io.LocalFileSource
 import com.rk.editor.ui.controller.EditorController
 import com.rk.editor.ui.screen.EditorScreen
+import com.rk.editor.ui.settings.PreferencesSettingsStore
 import java.io.File
 
 /**
@@ -21,7 +22,7 @@ class MainActivity : ComponentActivity() {
         val workspace = File(getExternalFilesDir(null), "workspace").apply { mkdirs() }
         seedWorkspace(workspace)
 
-        val controller = EditorController()
+        val controller = EditorController(settingsStore = PreferencesSettingsStore(this))
         val root = LocalFileSource(workspace)
 
         setContent {
