@@ -60,7 +60,7 @@ internal object TextMateSupport {
      */
     fun applyTheme(dark: Boolean): Theme? {
         if (!loaded) return null
-        val model = if (dark) darkTheme else lightTheme ?: return null
+        val model = (if (dark) darkTheme else lightTheme) ?: return null
         runCatching { ThemeRegistry.getInstance().setTheme(model) }
         return runCatching { model.theme }.getOrNull()
     }
