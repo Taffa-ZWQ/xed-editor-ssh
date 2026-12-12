@@ -1031,4 +1031,44 @@
     <string name="total_storage_usage">Total used by app</string>
     <string name="calculating">Calculating…</string>
     <string name="ubuntu" translatable="false">Ubuntu</string>
+
+    <!-- SSH remote workspace -->
+    <string name="ssh" translatable="false">SSH</string>
+    <string name="ssh_desc">Remote workspaces over SSH</string>
+    <string name="ssh_workspace">SSH workspace</string>
+    <string name="ssh_workspace_desc">Browse and edit files on a remote server using SFTP</string>
+    <string name="ssh_connections">Connections</string>
+    <string name="ssh_new_connection">New connection</string>
+    <string name="ssh_edit_connection">Edit connection</string>
+    <string name="ssh_delete_connection">Delete connection</string>
+    <string name="ssh_delete_connection_confirm">Delete this saved connection?</string>
+    <string name="ssh_name">Name</string>
+    <string name="ssh_host">Host</string>
+    <string name="ssh_port">Port</string>
+    <string name="ssh_username">Username</string>
+    <string name="ssh_auth">Authentication</string>
+    <string name="ssh_auth_password">Password</string>
+    <string name="ssh_auth_key">Private key</string>
+    <string name="ssh_password">Password</string>
+    <string name="ssh_private_key">Private key</string>
+    <string name="ssh_private_key_hint">Paste the private key contents (PEM or OpenSSH)</string>
+    <string name="ssh_passphrase">Passphrase</string>
+    <string name="ssh_passphrase_optional">Passphrase (optional)</string>
+    <string name="ssh_remote_path">Remote path</string>
+    <string name="ssh_select_connection">Select a connection</string>
+    <string name="ssh_no_connections">No saved connections yet</string>
+    <string name="ssh_connect">Connect</string>
+    <string name="ssh_connecting">Connecting…</string>
+    <string name="ssh_connection_failed">Connection failed</string>
+    <string name="ssh_terminal">SSH terminal</string>
+    <string name="ssh_open_terminal">Open SSH terminal</string>
+    <string name="ssh_invalid_port">Invalid port</string>
+    <string name="ssh_host_required">Host is required</string>
+    <string name="ssh_username_required">Username is required</string>
+    <string name="ssh_name_required">Name is required</string>
+    <string name="ssh_password_required">Password is required</string>
+    <string name="ssh_key_required">Private key is required</string>
+    <string name="ssh_path_required">Remote path is required</string>
+    <string name="ssh_saved">Connection saved</string>
+    <string name="ssh_deleted">Connection deleted</string>
 </resources>

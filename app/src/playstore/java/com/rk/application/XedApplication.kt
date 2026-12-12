@@ -7,6 +7,7 @@ import com.rk.app.AppFlavour
 import com.rk.feature.FeatureRegistry
 import com.rk.git.GitFeature
 import com.rk.runner.RunnerFeature
+import com.rk.ssh.SshFeature
 import com.rk.store.StoreFeature
 
 /**
@@ -28,6 +29,7 @@ class XedApplication : App() {
         FeatureRegistry.register(StoreFeature())
         FeatureRegistry.register(RunnerFeature())
         FeatureRegistry.register(GitFeature())
+        FeatureRegistry.register(SshFeature())
         FeatureRegistry.register(AiFeature())
 
         // Initialize core features

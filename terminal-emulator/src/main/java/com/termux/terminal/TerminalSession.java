@@ -13,6 +13,7 @@ import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.OutputStream;
 import java.lang.reflect.Field;
 import java.nio.charset.StandardCharsets;
 import java.util.UUID;
@@ -86,6 +87,19 @@ public final class TerminalSession extends TerminalOutput {
     private final String[] mEnv;
     private final Integer mTranscriptRows;
 
+    /**
+     * When set, this session does not fork a local process. Instead the terminal is wired to an external transport
+     * (e.g. an SSH shell channel) through {@link #mExternalInput}/{@link #mExternalOutput}.
+     */
+    private boolean mExternalMode;
+    private InputStream mExternalInput;
+    private OutputStream mExternalOutput;
+    private SizeCallback mExternalSizeCallback;
+
+    /** Receives terminal size changes so a remote transport can forward them as a window-change request. */
+    public interface SizeCallback {
+        void onSize(int columns, int rows);
+    }
 
     private static final String LOG_TAG = "TerminalSession";
 
@@ -110,13 +124,32 @@ public final class TerminalSession extends TerminalOutput {
     }
 
     /**
+     * Switches this session to external IO mode.
+     *
+     * Must be called before {@link #updateSize(int, int, int, int)} initializes the emulator. The streams are owned by
+     * the caller and are closed by {@link #finishIfRunning()}.
+     */
+    public void setExternalStreams(InputStream input, OutputStream output, SizeCallback sizeCallback) {
+        mExternalMode = true;
+        mExternalInput = input;
+        mExternalOutput = output;
+        mExternalSizeCallback = sizeCallback;
+        // Pretend to be running so that write() queues input until the emulator has been initialized.
+        mShellPid = 1;
+    }
+
+    /**
      * Inform the attached pty of the new size and reflow or initialize the emulator.
      */
     public void updateSize(int columns, int rows, int cellWidthPixels, int cellHeightPixels) {
         if (mEmulator == null) {
             initializeEmulator(columns, rows, cellWidthPixels, cellHeightPixels);
         } else {
-            JNI.setPtyWindowSize(mTerminalFileDescriptor, rows, columns, cellWidthPixels, cellHeightPixels);
+            if (mExternalMode) {
+                if (mExternalSizeCallback != null) mExternalSizeCallback.onSize(columns, rows);
+            } else {
+                JNI.setPtyWindowSize(mTerminalFileDescriptor, rows, columns, cellWidthPixels, cellHeightPixels);
+            }
             mEmulator.resize(columns, rows, cellWidthPixels, cellHeightPixels);
         }
     }
@@ -136,6 +169,11 @@ public final class TerminalSession extends TerminalOutput {
      */
     public void initializeEmulator(int columns, int rows, int cellWidthPixels, int cellHeightPixels) {
         mEmulator = new TerminalEmulator(this, columns, rows, cellWidthPixels, cellHeightPixels, mTranscriptRows, mClient);
+
+        if (mExternalMode) {
+            initializeExternalEmulator(columns, rows);
+            return;
+        }
 
         int[] processId = new int[1];
         mTerminalFileDescriptor = JNI.createSubprocess(mShellPath, mCwd, mArgs, mEnv, processId, rows, columns, cellWidthPixels, cellHeightPixels);
@@ -185,6 +223,57 @@ public final class TerminalSession extends TerminalOutput {
             }
         }.start();
 
+    }
+
+    /**
+     * Starts the reader/writer threads for a session backed by external streams instead of a pty.
+     */
+    private void initializeExternalEmulator(int columns, int rows) {
+        if (mExternalSizeCallback != null) mExternalSizeCallback.onSize(columns, rows);
+
+        mClient.setTerminalShellPid(this, mShellPid);
+
+        new Thread("TermSessionExternalReader") {
+            @Override
+            public void run() {
+                final InputStream source = mExternalInput;
+                if (source == null) return;
+
+                try {
+                    final byte[] buffer = new byte[4096];
+                    while (true) {
+                        int read = source.read(buffer);
+                        if (read == -1) return;
+                        if (!mProcessToTerminalIOQueue.write(buffer, 0, read)) return;
+                        mMainThreadHandler.sendEmptyMessage(MSG_NEW_INPUT);
+                    }
+                } catch (Exception e) {
+                    // Ignore, the transport was closed.
+                } finally {
+                    mMainThreadHandler.sendMessage(mMainThreadHandler.obtainMessage(MSG_PROCESS_EXITED, 0));
+                }
+            }
+        }.start();
+
+        new Thread("TermSessionExternalWriter") {
+            @Override
+            public void run() {
+                final OutputStream target = mExternalOutput;
+                if (target == null) return;
+
+                final byte[] buffer = new byte[4096];
+                try {
+                    while (true) {
+                        int bytesToWrite = mTerminalToProcessIOQueue.read(buffer, true);
+                        if (bytesToWrite == -1) return;
+                        target.write(buffer, 0, bytesToWrite);
+                        target.flush();
+                    }
+                } catch (IOException e) {
+                    // Ignore, the transport was closed.
+                }
+            }
+        }.start();
     }
 
     /**
@@ -257,12 +346,26 @@ public final class TerminalSession extends TerminalOutput {
      * Finish this terminal session by sending SIGKILL to the shell.
      */
     public void finishIfRunning() {
-        if (isRunning()) {
+        if (!isRunning()) return;
+
+        if (mExternalMode) {
             try {
-                Os.kill(mShellPid, OsConstants.SIGKILL);
-            } catch (ErrnoException e) {
-                Logger.logWarn(mClient, LOG_TAG, "Failed sending SIGKILL: " + e.getMessage());
+                if (mExternalInput != null) mExternalInput.close();
+            } catch (IOException ignored) {
+                // Ignore, just shutting down.
             }
+            try {
+                if (mExternalOutput != null) mExternalOutput.close();
+            } catch (IOException ignored) {
+                // Ignore, just shutting down.
+            }
+            return;
+        }
+
+        try {
+            Os.kill(mShellPid, OsConstants.SIGKILL);
+        } catch (ErrnoException e) {
+            Logger.logWarn(mClient, LOG_TAG, "Failed sending SIGKILL: " + e.getMessage());
         }
     }
 
@@ -278,7 +381,7 @@ public final class TerminalSession extends TerminalOutput {
         // Stop the reader and writer threads, and close the I/O streams
         mTerminalToProcessIOQueue.close();
         mProcessToTerminalIOQueue.close();
-        JNI.close(mTerminalFileDescriptor);
+        if (!mExternalMode) JNI.close(mTerminalFileDescriptor);
     }
 
     @Override

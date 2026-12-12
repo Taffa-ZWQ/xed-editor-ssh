@@ -73,7 +73,12 @@ class FileTreeTab(val root: FileObject) : DrawerTab() {
     override fun Content() {
         var searchDialog by remember { mutableStateOf(false) }
         var enableIndexing by remember {
-            mutableStateOf(Preference.getBoolean(indexingPreferenceKey, Settings.always_index_projects))
+            mutableStateOf(
+                Preference.getBoolean(
+                    indexingPreferenceKey,
+                    Settings.always_index_projects && !root.isRemote,
+                )
+            )
         }
 
         val scope = rememberCoroutineScope()
@@ -249,7 +254,11 @@ class FileTreeTab(val root: FileObject) : DrawerTab() {
 
     override fun getIcon(): Icon {
         val iconId =
-            if ((root is UriWrapper && root.isTermuxUri()) || (root is FileWrapper && root.file == sandboxHomeDir())) {
+            if (root.isRemote) {
+                drawables.server
+            } else if ((root is UriWrapper && root.isTermuxUri()) ||
+                (root is FileWrapper && root.file == sandboxHomeDir())
+            ) {
                 drawables.terminal
             } else if (root.getAbsolutePath() == application?.filesDir?.parentFile?.absolutePath) {
                 drawables.build
@@ -273,6 +282,9 @@ class FileTreeTab(val root: FileObject) : DrawerTab() {
     }
 
     override fun isSupported(): Boolean {
+        // Remote roots need a live connection to validate; never block the drawer on a network round trip.
+        if (root.isRemote) return true
+
         if (runBlocking { !root.exists() } || !root.isDirectory()) {
             val drawerViewModel = MainActivity.instance?.drawerViewModel ?: return false
             drawerViewModel.removeDrawerTab(this@FileTreeTab, true)

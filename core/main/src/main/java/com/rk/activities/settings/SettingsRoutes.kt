@@ -72,6 +72,8 @@ sealed class SettingsRoutes(val route: String) {
     data object Account : SettingsRoutes("account")
 
     data object StorageSettings : SettingsRoutes("storage_settings")
+
+    data object Ssh : SettingsRoutes("ssh")
 }
 
 /**

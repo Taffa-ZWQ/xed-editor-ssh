@@ -74,6 +74,7 @@ regexRe2j = "1.0.2"
 sorax = "0.24.6"
 gson = "2.13.2"
 semver = "3.1.0"
+jsch = "2.28.9"
 leakcanary = "2.14"
 motionCompose = "2.0.1"
 coreSplashscreen = "1.2.0"
@@ -188,6 +189,7 @@ anrwatchdog = { module = "com.github.anrwatchdog:anrwatchdog", version.ref = "an
 pine-core = { module = "top.canyie.pine:core", version.ref = "coreVersion" }
 utilcode = { module = "com.blankj:utilcodex", version.ref = "utilcode" }
 gson = { module = "com.google.code.gson:gson", version.ref = "gson" }
+jsch = { module = "com.github.mwiede:jsch", version.ref = "jsch" }
 semver = { module = "io.github.z4kn4fein:semver", version.ref = "semver" }
 
 # Tree-sitter / editor

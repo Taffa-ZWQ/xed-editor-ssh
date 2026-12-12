@@ -17,6 +17,14 @@ import java.nio.charset.Charset
 interface FileObject : Serializable {
 
     /**
+     * Whether this object lives on a remote backend (e.g. SFTP) instead of local storage.
+     *
+     * Remote trees are expensive to walk, so features such as project indexing opt out of them by default.
+     */
+    val isRemote: Boolean
+        get() = false
+
+    /**
      * Lists the files and directories contained within this [FileObject].
      *
      * @return A list of child [FileObject]s. If an I/O error occurs, an empty list is returned.

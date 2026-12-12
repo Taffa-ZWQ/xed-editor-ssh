@@ -159,6 +159,7 @@ dependencies {
     implementation(project(":features:store"))
     implementation(project(":features:runner"))
     implementation(project(":features:git"))
+    implementation(project(":features:ssh"))
     implementation(project(":features:ai"))
 
     // The extensions feature module is only bundled in the community distribution.
