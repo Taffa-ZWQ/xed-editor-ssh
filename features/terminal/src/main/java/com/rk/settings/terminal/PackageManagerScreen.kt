@@ -41,6 +41,7 @@ import com.rk.exec.TerminalCommand
 import com.rk.exec.isTerminalInstalled
 import com.rk.exec.launchTerminal
 import com.rk.exec.ubuntuProcess
+import com.rk.exec.terminate
 import com.rk.file.child
 import com.rk.file.localBinDir
 import com.rk.resources.strings
