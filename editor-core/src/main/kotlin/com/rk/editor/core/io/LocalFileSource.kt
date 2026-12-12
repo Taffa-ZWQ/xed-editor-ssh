@@ -33,4 +33,34 @@ public class LocalFileSource(private val file: File) : FileSource {
     override fun lastModified(): Long = file.lastModified()
 
     override fun sizeBytes(): Long = if (file.isFile) file.length() else 0L
+
+    override fun child(name: String): FileSource? {
+        if (!file.isDirectory || !isPlainName(name)) return null
+        return LocalFileSource(File(file, name))
+    }
+
+    override fun createFile(): Boolean = runCatching { file.createNewFile() }.getOrDefault(false)
+
+    override fun createDirectory(): Boolean = runCatching { file.mkdirs() }.getOrDefault(false)
+
+    override fun rename(newName: String): FileSource? {
+        if (!isPlainName(newName)) return null
+        val parent = file.parentFile ?: return null
+        val target = File(parent, newName)
+        if (target.exists()) return null
+        return if (file.renameTo(target)) LocalFileSource(target) else null
+    }
+
+    override fun delete(): Boolean = runCatching { file.deleteRecursively() }.getOrDefault(false)
+
+    /** Rejects path traversal and separators so a rename or create cannot escape its directory. */
+    private fun isPlainName(candidate: String): Boolean {
+        val trimmed = candidate.trim()
+        return trimmed.isNotEmpty() &&
+            trimmed != "." &&
+            trimmed != ".." &&
+            !trimmed.contains('/') &&
+            !trimmed.contains('\\') &&
+            !trimmed.contains('\u0000')
+    }
 }

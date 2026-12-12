@@ -3,7 +3,9 @@ package com.rk.editor.ui.screen
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -28,8 +30,13 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -45,6 +52,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -110,11 +118,13 @@ public fun EditorScreen(
     var expandedDirs by remember { mutableStateOf(emptySet<String>()) }
     var refreshToken by remember { mutableStateOf(0) }
     val rows = remember(root, expandedDirs, refreshToken) { flattenTree(root, expandedDirs) }
+    val currentDir = root
 
     var editor by remember { mutableStateOf<CodeEditor?>(null) }
     var showSidebar by rememberSaveable { mutableStateOf(startWithSidebar) }
     var showSettings by rememberSaveable { mutableStateOf(false) }
     var reloadToken by remember { mutableStateOf(0) }
+    var pending by remember { mutableStateOf<FileAction?>(null) }
 
     if (showSettings) {
         SettingsScreen(
@@ -147,6 +157,7 @@ public fun EditorScreen(
         if (showSidebar) {
             Sidebar(
                 width = settings.sidebarWidth.dp,
+                currentDir = currentDir,
                 rows = rows,
                 palette = palette,
                 onToggleDirectory = { path ->
@@ -154,6 +165,10 @@ public fun EditorScreen(
                 },
                 onOpen = { controller.open(it) },
                 onRefresh = { refreshToken++ },
+                onNewFile = { pending = FileAction.CreateFile(it) },
+                onNewDirectory = { pending = FileAction.CreateDirectory(it) },
+                onRename = { pending = FileAction.Rename(it) },
+                onDelete = { pending = FileAction.Delete(it) },
             )
 
             Box(Modifier.width(1.dp).fillMaxHeight().background(palette.border))
@@ -200,6 +215,71 @@ public fun EditorScreen(
             )
         }
     }
+
+    when (val action = pending) {
+        is FileAction.CreateFile ->
+            NameDialog(
+                title = "新建文件",
+                initial = "",
+                palette = palette,
+                onDismiss = { pending = null },
+                onConfirm = { name ->
+                    pending = null
+                    val created = action.directory.child(name)
+                    if (created != null && created.createFile()) {
+                        refreshToken++
+                        controller.open(created)
+                    }
+                },
+            )
+
+        is FileAction.CreateDirectory ->
+            NameDialog(
+                title = "新建文件夹",
+                initial = "",
+                palette = palette,
+                onDismiss = { pending = null },
+                onConfirm = { name ->
+                    pending = null
+                    if (action.directory.child(name)?.createDirectory() == true) {
+                        refreshToken++
+                    }
+                },
+            )
+
+        is FileAction.Rename ->
+            NameDialog(
+                title = "重命名",
+                initial = action.target.name,
+                palette = palette,
+                onDismiss = { pending = null },
+                onConfirm = { name ->
+                    pending = null
+                    val wasOpen = controller.session(action.target.path) != null
+                    if (action.target.rename(name) != null) {
+                        // The tab still points at the old path, so drop it rather than leave a dead entry.
+                        if (wasOpen) controller.close(action.target.path)
+                        refreshToken++
+                    }
+                },
+            )
+
+        is FileAction.Delete ->
+            ConfirmDialog(
+                title = "删除",
+                message = "确定要删除「${action.target.name}」吗？此操作不可撤销。",
+                palette = palette,
+                onDismiss = { pending = null },
+                onConfirm = {
+                    pending = null
+                    controller.close(action.target.path)
+                    action.target.delete()
+                    refreshToken++
+                },
+            )
+
+        null -> Unit
+    }
 }
 
 /** 常驻在左侧的竖条，只负责开关资源管理器，自己永远不会消失。 */
@@ -231,11 +311,16 @@ private fun ActivityBar(
 @Composable
 private fun Sidebar(
     width: Dp,
+    currentDir: FileSource,
     rows: List<TreeRow>,
     palette: EditorPalette,
     onToggleDirectory: (String) -> Unit,
     onOpen: (FileSource) -> Unit,
     onRefresh: () -> Unit,
+    onNewFile: (FileSource) -> Unit,
+    onNewDirectory: (FileSource) -> Unit,
+    onRename: (FileSource) -> Unit,
+    onDelete: (FileSource) -> Unit,
 ) {
     Column(Modifier.width(width).fillMaxHeight().background(palette.sidebar)) {
         Row(
@@ -243,6 +328,12 @@ private fun Sidebar(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(text = "资源管理器", color = palette.textMuted, fontSize = 10.sp, modifier = Modifier.weight(1f))
+
+            AddMenuButton(
+                palette = palette,
+                onNewFile = { onNewFile(currentDir) },
+                onNewDirectory = { onNewDirectory(currentDir) },
+            )
 
             Box(
                 modifier = Modifier.size(20.dp).clickable(onClick = onRefresh),
@@ -259,48 +350,126 @@ private fun Sidebar(
                     palette = palette,
                     onToggle = { onToggleDirectory(row.path) },
                     onOpen = onOpen,
+                    onRename = onRename,
+                    onNewFileHere = onNewFile,
+                    onDelete = onDelete,
                 )
             }
         }
     }
 }
 
+/** "+" button in the explorer header; reveals the create actions. */
+@Composable
+private fun AddMenuButton(
+    palette: EditorPalette,
+    onNewFile: () -> Unit,
+    onNewDirectory: () -> Unit,
+) {
+    var open by remember { mutableStateOf(false) }
+
+    Box {
+        Box(
+            modifier = Modifier.size(20.dp).clickable { open = true },
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(text = "+", color = palette.textMuted, fontSize = 14.sp)
+        }
+
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            DropdownMenuItem(
+                text = { Text(text = "新建文件", fontSize = 12.sp) },
+                onClick = {
+                    open = false
+                    onNewFile()
+                },
+            )
+            DropdownMenuItem(
+                text = { Text(text = "新建文件夹", fontSize = 12.sp) },
+                onClick = {
+                    open = false
+                    onNewDirectory()
+                },
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun FileRow(
     row: TreeRow,
     palette: EditorPalette,
     onToggle: () -> Unit,
     onOpen: (FileSource) -> Unit,
+    onRename: (FileSource) -> Unit,
+    onNewFileHere: (FileSource) -> Unit,
+    onDelete: (FileSource) -> Unit,
 ) {
-    Row(
-        modifier =
-            Modifier.fillMaxWidth()
-                .clickable { if (row.isDirectory) onToggle() else onOpen(row.source) }
-                .padding(start = 4.dp + TREE_INDENT * row.depth, end = 8.dp, top = 5.dp, bottom = 5.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        if (row.isDirectory) {
+    var menuOpen by remember { mutableStateOf(false) }
+
+    Box {
+        Row(
+            modifier =
+                Modifier.fillMaxWidth()
+                    .combinedClickable(
+                        onClick = { if (row.isDirectory) onToggle() else onOpen(row.source) },
+                        onLongClick = { menuOpen = true },
+                    )
+                    .padding(start = 4.dp + TREE_INDENT * row.depth, end = 8.dp, top = 5.dp, bottom = 5.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (row.isDirectory) {
+                Text(
+                    text = if (row.expanded) "\u25BE" else "\u25B8",
+                    color = palette.textMuted,
+                    fontSize = 9.sp,
+                    modifier = Modifier.width(12.dp),
+                )
+            } else {
+                Spacer(Modifier.width(12.dp))
+                Box(Modifier.size(7.dp).background(fileColor(row.source.name, palette), RoundedCornerShape(1.dp)))
+                Spacer(Modifier.width(6.dp))
+            }
+
             Text(
-                text = if (row.expanded) "\u25BE" else "\u25B8",
-                color = palette.textMuted,
-                fontSize = 9.sp,
-                modifier = Modifier.width(12.dp),
+                text = row.source.name,
+                color = if (row.isDirectory) palette.textMuted else palette.text,
+                fontSize = 11.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
-        } else {
-            Spacer(Modifier.width(12.dp))
-            Box(Modifier.size(7.dp).background(fileColor(row.source.name, palette), RoundedCornerShape(1.dp)))
-            Spacer(Modifier.width(6.dp))
         }
 
-        Text(
-            text = row.source.name,
-            color = if (row.isDirectory) palette.textMuted else palette.text,
-            fontSize = 11.sp,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
+        DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+            if (row.isDirectory) {
+                DropdownMenuItem(
+                    text = { Text(text = "在此新建文件", fontSize = 12.sp) },
+                    onClick = {
+                        menuOpen = false
+                        onNewFileHere(row.source)
+                    },
+                )
+            }
+
+            DropdownMenuItem(
+                text = { Text(text = "重命名", fontSize = 12.sp) },
+                onClick = {
+                    menuOpen = false
+                    onRename(row.source)
+                },
+            )
+            DropdownMenuItem(
+                text = { Text(text = "删除", fontSize = 12.sp) },
+                onClick = {
+                    menuOpen = false
+                    onDelete(row.source)
+                },
+            )
+        }
     }
 }
+
 
 @Composable
 private fun TabStrip(
@@ -600,4 +769,78 @@ private fun Context.findActivity(): Activity? {
         context = context.baseContext
     }
     return null
+}
+
+/** Explorer operation that needs a dialog before it can run. */
+private sealed interface FileAction {
+    data class CreateFile(val directory: FileSource) : FileAction
+
+    data class CreateDirectory(val directory: FileSource) : FileAction
+
+    data class Rename(val target: FileSource) : FileAction
+
+    data class Delete(val target: FileSource) : FileAction
+}
+
+/** Asks for a single plain name; used for both creating and renaming. */
+@Composable
+private fun NameDialog(
+    title: String,
+    initial: String,
+    palette: EditorPalette,
+    onDismiss: () -> Unit,
+    onConfirm: (String) -> Unit,
+) {
+    var value by remember(title) { mutableStateOf(initial) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(text = title, color = palette.text, fontSize = 14.sp) },
+        text = {
+            OutlinedTextField(
+                value = value,
+                onValueChange = { value = it },
+                singleLine = true,
+                textStyle = TextStyle(color = palette.text, fontSize = 13.sp),
+                modifier = Modifier.fillMaxWidth(),
+            )
+        },
+        confirmButton = {
+            TextButton(onClick = { if (value.isNotBlank()) onConfirm(value.trim()) }) {
+                Text(text = "确定", color = palette.accent, fontSize = 13.sp)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(text = "取消", color = palette.textMuted, fontSize = 13.sp)
+            }
+        },
+        containerColor = palette.panel,
+    )
+}
+
+@Composable
+private fun ConfirmDialog(
+    title: String,
+    message: String,
+    palette: EditorPalette,
+    onDismiss: () -> Unit,
+    onConfirm: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(text = title, color = palette.text, fontSize = 14.sp) },
+        text = { Text(text = message, color = palette.textMuted, fontSize = 12.sp) },
+        confirmButton = {
+            TextButton(onClick = onConfirm) {
+                Text(text = "删除", color = palette.error, fontSize = 13.sp)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(text = "取消", color = palette.textMuted, fontSize = 13.sp)
+            }
+        },
+        containerColor = palette.panel,
+    )
 }

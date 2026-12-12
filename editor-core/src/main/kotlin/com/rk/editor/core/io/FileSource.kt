@@ -34,4 +34,28 @@ public interface FileSource {
 
     /** Size in bytes, or `0` when unknown. */
     public fun sizeBytes(): Long
+
+    /**
+     * Resolves the entry named [name] inside this directory.
+     *
+     * The entry is returned whether or not it exists yet, which is what lets callers create it afterwards. Returns null
+     * when this source is not a directory or the name is not a plain file name.
+     */
+    public fun child(name: String): FileSource?
+
+    /** Creates this entry as an empty file. Returns false when it already exists or failed. */
+    public fun createFile(): Boolean
+
+    /** Creates this entry as a directory (including missing parents). */
+    public fun createDirectory(): Boolean
+
+    /**
+     * Renames this entry, keeping it in the same directory.
+     *
+     * Returns the relocated source, or null when the name is invalid or another entry already uses it.
+     */
+    public fun rename(newName: String): FileSource?
+
+    /** Deletes this entry, recursively for directories. */
+    public fun delete(): Boolean
 }
