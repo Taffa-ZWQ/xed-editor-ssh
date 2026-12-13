@@ -302,6 +302,7 @@ public fun EditorScreen(
             expanded = showSidebar,
             palette = palette,
             onToggle = { showSidebar = !showSidebar },
+            onOpenSettings = { showSettings = true },
         )
 
         Box(Modifier.width(1.dp).fillMaxHeight().background(palette.border))
@@ -447,7 +448,6 @@ public fun EditorScreen(
                 onSave = { editor?.getText()?.toString()?.let { controller.saveFromText(it) } },
                 onUndo = { editor?.undo() },
                 onRedo = { editor?.redo() },
-                onOpenSettings = { showSettings = true },
             )
         }
     }
@@ -526,15 +526,20 @@ private fun ActivityBar(
     expanded: Boolean,
     palette: EditorPalette,
     onToggle: () -> Unit,
+    onOpenSettings: () -> Unit,
 ) {
-    Box(modifier = Modifier.width(ACTIVITY_BAR_WIDTH).fillMaxHeight().background(palette.sidebar)) {
+    Column(
+        modifier = Modifier.width(ACTIVITY_BAR_WIDTH).fillMaxHeight().background(palette.sidebar),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
         Box(
             modifier = Modifier.fillMaxWidth().height(40.dp).clickable(onClick = onToggle),
             contentAlignment = Alignment.Center,
         ) {
             if (expanded) {
                 Box(
-                    Modifier.align(Alignment.CenterStart)
+                    Modifier
+                        .align(Alignment.CenterStart)
                         .width(2.dp)
                         .height(40.dp)
                         .background(palette.accent),
@@ -543,6 +548,17 @@ private fun ActivityBar(
 
             Text(text = "\u2630", color = if (expanded) palette.text else palette.textMuted, fontSize = 14.sp)
         }
+
+        Spacer(Modifier.weight(1f))
+
+        Box(
+            modifier = Modifier.fillMaxWidth().height(40.dp).clickable(onClick = onOpenSettings),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(text = "\u2699", color = palette.textMuted, fontSize = 16.sp)
+        }
+
+        Spacer(Modifier.height(4.dp))
     }
 }
 
@@ -956,7 +972,6 @@ private fun StatusBar(
     onUndo: () -> Unit,
     onRedo: () -> Unit,
     onSave: () -> Unit,
-    onOpenSettings: () -> Unit,
 ) {
     // Absolute paths eat the whole bar, so show only the workspace-relative part.
     val displayPath =
@@ -966,13 +981,13 @@ private fun StatusBar(
         }
 
     Row(
-        modifier = Modifier.fillMaxWidth().height(24.dp).background(palette.accent),
+        modifier = Modifier.fillMaxWidth().height(30.dp).background(palette.accent),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
             text = displayPath ?: "未打开文件",
             color = Color.White,
-            fontSize = 9.sp,
+            fontSize = 11.sp,
             fontFamily = FontFamily.Monospace,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -983,7 +998,7 @@ private fun StatusBar(
             Text(
                 text = cursorLabel(),
                 color = Color.White.copy(alpha = 0.85f),
-                fontSize = 9.sp,
+                fontSize = 11.sp,
                 fontFamily = FontFamily.Monospace,
                 modifier = Modifier.clickable(onClick = onGoto).padding(horizontal = 6.dp),
             )
@@ -995,10 +1010,9 @@ private fun StatusBar(
             StatusAction(label = "保存", onClick = onSave)
 
             if (state.activeIsDirty) {
-                Text(text = "\u25CF", color = Color.White, fontSize = 9.sp, modifier = Modifier.padding(end = 2.dp))
+                Text(text = "\u25CF", color = Color.White, fontSize = 11.sp, modifier = Modifier.padding(end = 2.dp))
             }
 
-            StatusAction(label = "\u2699", onClick = onOpenSettings)
         }
     }
 }
@@ -1008,8 +1022,8 @@ private fun StatusAction(label: String, onClick: () -> Unit) {
     Text(
         text = label,
         color = Color.White,
-        fontSize = 9.sp,
-        modifier = Modifier.clickable(onClick = onClick).padding(horizontal = 6.dp),
+        fontSize = 11.sp,
+        modifier = Modifier.clickable(onClick = onClick).padding(horizontal = 9.dp, vertical = 4.dp),
     )
 }
 
@@ -1384,9 +1398,9 @@ private fun KeyChip(label: String, palette: EditorPalette, onClick: () -> Unit) 
                 .padding(horizontal = 2.dp)
                 .background(palette.background, RoundedCornerShape(3.dp))
                 .clickable(onClick = onClick)
-                .padding(horizontal = 8.dp, vertical = 5.dp),
+                .padding(horizontal = 9.dp, vertical = 7.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(text = label, color = palette.text, fontSize = 11.sp, fontFamily = FontFamily.Monospace)
+        Text(text = label, color = palette.text, fontSize = 12.sp, fontFamily = FontFamily.Monospace)
     }
 }
