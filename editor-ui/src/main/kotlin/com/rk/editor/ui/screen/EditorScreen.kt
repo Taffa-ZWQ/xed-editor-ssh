@@ -403,6 +403,7 @@ private fun AddMenuButton(
 @Composable
 private fun FileRow(
     row: TreeRow,
+    active: Boolean,
     palette: EditorPalette,
     onToggle: () -> Unit,
     onOpen: (FileSource) -> Unit,
