@@ -49,6 +49,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -177,17 +178,24 @@ public fun EditorScreen(
         }
     }
 
-    LaunchedEffect(editor, state.activePath) {
-        val target = editor ?: return@LaunchedEffect
+    DisposableEffect(editor, state.activePath) {
         cursorLine = 1
         cursorColumn = 1
 
-        target.subscribeEvent(SelectionChangeEvent::class.java) { _, _ ->
-            runCatching {
-                cursorLine = target.cursor.leftLine + 1
-                cursorColumn = target.cursor.leftColumn + 1
+        val target = editor
+        val receipt =
+            if (target == null) {
+                null
+            } else {
+                target.subscribeEvent(SelectionChangeEvent::class.java) { _, _ ->
+                    runCatching {
+                        cursorLine = target.cursor.leftLine + 1
+                        cursorColumn = target.cursor.leftColumn + 1
+                    }
+                }
             }
-        }
+
+        onDispose { receipt?.unsubscribe() }
     }
 
     var folderPicker by remember { mutableStateOf(false) }
@@ -433,7 +441,7 @@ public fun EditorScreen(
             StatusBar(
                 state = state,
                 rootPath = root.path,
-                cursorLabel = "$cursorLine:$cursorColumn",
+                cursorLabel = { "$cursorLine:$cursorColumn" },
                 onGoto = { gotoOpen = true },
                 palette = palette,
                 onSave = { editor?.getText()?.toString()?.let { controller.saveFromText(it) } },
@@ -942,7 +950,7 @@ private fun EmptyState(palette: EditorPalette) {
 private fun StatusBar(
     state: EditorUiState,
     rootPath: String,
-    cursorLabel: String,
+    cursorLabel: () -> String,
     onGoto: () -> Unit,
     palette: EditorPalette,
     onUndo: () -> Unit,
@@ -973,7 +981,7 @@ private fun StatusBar(
 
         if (state.activePath != null) {
             Text(
-                text = cursorLabel,
+                text = cursorLabel(),
                 color = Color.White.copy(alpha = 0.85f),
                 fontSize = 9.sp,
                 fontFamily = FontFamily.Monospace,
