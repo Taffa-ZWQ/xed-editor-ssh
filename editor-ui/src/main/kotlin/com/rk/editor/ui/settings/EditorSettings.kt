@@ -20,7 +20,8 @@ public data class EditorSettings(
     val workspacePath: String? = null,
     val backdropDim: Float = DEFAULT_BACKDROP_DIM,
     val surfaceOpacity: Float = DEFAULT_SURFACE_OPACITY,
-    val autoHideExplorer: Boolean = false,
+    /** Collapse the explorer once the user starts editing; the activity bar brings it back. */
+    val autoHideExplorer: Boolean = true,
 ) {
     /** Returns a copy with every numeric field clamped into its supported range. */
     public fun normalized(): EditorSettings =

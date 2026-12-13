@@ -197,7 +197,7 @@ public fun SettingsScreen(
             )
 
             SwitchRow(
-                label = "点击编辑区收起侧栏",
+                label = "点击编辑区自动收起侧栏",
                 checked = settings.autoHideExplorer,
                 palette = palette,
                 onCheckedChange = { onChange(settings.copy(autoHideExplorer = it)) },
