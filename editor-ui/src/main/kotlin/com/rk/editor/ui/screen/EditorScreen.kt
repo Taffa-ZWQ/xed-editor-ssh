@@ -8,6 +8,11 @@ import android.graphics.Typeface
 import android.widget.VideoView
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.clickable
@@ -86,6 +91,7 @@ import com.rk.editor.ui.theme.EditorThemes
 import com.rk.editor.ui.theme.SoraColorScheme
 import com.rk.editor.ui.util.StorageAccess
 import io.github.rosemoe.sora.event.ContentChangeEvent
+import io.github.rosemoe.sora.event.SelectionChangeEvent
 import io.github.rosemoe.sora.widget.EditorSearcher
 import io.github.rosemoe.sora.widget.CodeEditor
 import kotlinx.coroutines.Dispatchers
@@ -148,6 +154,10 @@ public fun EditorScreen(
     var searchReplacement by remember { mutableStateOf("") }
     var searchInfo by remember { mutableStateOf("") }
     var searchTick by remember { mutableStateOf(0) }
+    var gotoOpen by remember { mutableStateOf(false) }
+    var gotoText by remember { mutableStateOf("") }
+    var cursorLine by remember { mutableStateOf(1) }
+    var cursorColumn by remember { mutableStateOf(1) }
     var pending by remember { mutableStateOf<FileAction?>(null) }
     LaunchedEffect(searchOpen, searchQuery, searchTick, editor) {
         val target = editor ?: return@LaunchedEffect
@@ -164,6 +174,19 @@ public fun EditorScreen(
             searcher.search(searchQuery, EditorSearcher.SearchOptions(false, false))
             val total = searcher.matchedPositionCount
             searchInfo = if (total <= 0) "0/0" else "${searcher.currentMatchedPositionIndex + 1}/$total"
+        }
+    }
+
+    LaunchedEffect(editor, state.activePath) {
+        val target = editor ?: return@LaunchedEffect
+        cursorLine = 1
+        cursorColumn = 1
+
+        target.subscribeEvent(SelectionChangeEvent::class.java) { _, _ ->
+            runCatching {
+                cursorLine = target.cursor.leftLine + 1
+                cursorColumn = target.cursor.leftColumn + 1
+            }
         }
     }
 
@@ -202,7 +225,121 @@ public fun EditorScreen(
         return
     }
 
-                if (searchOpen) {
+    if (gotoOpen) {
+        AlertDialog(
+            onDismissRequest = { gotoOpen = false },
+            title = { Text(text = "跳转到行", color = palette.text, fontSize = 13.sp) },
+            text = {
+                Column {
+                    Text(
+                        text = "共 ${editor?.text?.lineCount ?: 0} 行",
+                        color = palette.textMuted,
+                        fontSize = 11.sp,
+                    )
+
+                    Spacer(Modifier.height(6.dp))
+
+                    CompactField(
+                        value = gotoText,
+                        placeholder = "行号",
+                        onValueChange = { gotoText = it.filter { ch -> ch.isDigit() } },
+                        palette = palette,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        val line = gotoText.toIntOrNull()
+                        if (line != null) {
+                            editor?.let { target ->
+                                val clamped = line.coerceIn(1, maxOf(1, target.text.lineCount))
+                                target.setSelection(clamped - 1, 0)
+                                target.ensureSelectionVisible()
+                            }
+                        }
+                        gotoOpen = false
+                    },
+                ) {
+                    Text(text = "跳转", color = palette.accent)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { gotoOpen = false }) {
+                    Text(text = "取消", color = palette.textMuted)
+                }
+            },
+            containerColor = palette.panel,
+        )
+    }
+
+    val session = state.activePath?.let { controller.session(it) }
+    val activeScope = remember(state.activePath) { state.active?.let { Languages.scopeFor(it.title) } }
+
+    Box(modifier = modifier.fillMaxSize()) {
+        ThemeBackdrop(
+            backdrop = backdrop.copy(dim = settings.backdropDim),
+            modifier = Modifier.fillMaxSize(),
+        )
+
+    Row(
+        modifier =
+            modifier
+                .fillMaxSize()
+                .background(if (backdrop.isActive) Color.Transparent else palette.background)
+                .windowInsetsPadding(WindowInsets.systemBars),
+    ) {
+        ActivityBar(
+            expanded = showSidebar,
+            palette = palette,
+            onToggle = { showSidebar = !showSidebar },
+        )
+
+        Box(Modifier.width(1.dp).fillMaxHeight().background(palette.border))
+
+        AnimatedVisibility(
+            visible = showSidebar,
+            enter = expandHorizontally(),
+            exit = shrinkHorizontally(),
+        ) {
+            Row(Modifier.fillMaxHeight()) {
+            Sidebar(
+                width = settings.sidebarWidth.dp,
+                currentDir = currentDir,
+                activePath = state.activePath,
+                rows = rows,
+                palette = palette,
+                onToggleDirectory = { path ->
+                    expandedDirs = if (path in expandedDirs) expandedDirs - path else expandedDirs + path
+                },
+                onOpen = { controller.open(it) },
+                onRefresh = { refreshToken++ },
+                onNewFile = { pending = FileAction.CreateFile(it) },
+                onNewDirectory = { pending = FileAction.CreateDirectory(it) },
+                onRename = { pending = FileAction.Rename(it) },
+                onDelete = { pending = FileAction.Delete(it) },
+            )
+
+            Box(Modifier.width(1.dp).fillMaxHeight().background(palette.border))
+            }
+        }
+        Column(Modifier.weight(1f).fillMaxHeight()) {
+            TabStrip(
+                state = state,
+                palette = palette,
+                onSelect = { controller.select(it) },
+                onOpenSearch = { searchOpen = true },
+                onClose = { controller.close(it) },
+            )
+
+            Box(Modifier.fillMaxWidth().height(1.dp).background(palette.border))
+            AnimatedVisibility(
+                visible = searchOpen,
+                enter = expandVertically(),
+                exit = shrinkVertically(),
+            ) {
+                Column {
                     SearchBar(
                         query = searchQuery,
                         onQueryChange = { searchQuery = it },
@@ -231,62 +368,8 @@ public fun EditorScreen(
 
                     Box(Modifier.fillMaxWidth().height(1.dp).background(palette.border))
                 }
+            }
 
-    val session = state.activePath?.let { controller.session(it) }
-    val activeScope = remember(state.activePath) { state.active?.let { Languages.scopeFor(it.title) } }
-
-    Box(modifier = modifier.fillMaxSize()) {
-        ThemeBackdrop(
-            backdrop = backdrop.copy(dim = settings.backdropDim),
-            modifier = Modifier.fillMaxSize(),
-        )
-
-    Row(
-        modifier =
-            modifier
-                .fillMaxSize()
-                .background(if (backdrop.isActive) Color.Transparent else palette.background)
-                .windowInsetsPadding(WindowInsets.systemBars),
-    ) {
-        ActivityBar(
-            expanded = showSidebar,
-            palette = palette,
-            onToggle = { showSidebar = !showSidebar },
-        )
-
-        Box(Modifier.width(1.dp).fillMaxHeight().background(palette.border))
-
-        if (showSidebar) {
-            Sidebar(
-                width = settings.sidebarWidth.dp,
-                currentDir = currentDir,
-                activePath = state.activePath,
-                rows = rows,
-                palette = palette,
-                onToggleDirectory = { path ->
-                    expandedDirs = if (path in expandedDirs) expandedDirs - path else expandedDirs + path
-                },
-                onOpen = { controller.open(it) },
-                onRefresh = { refreshToken++ },
-                onNewFile = { pending = FileAction.CreateFile(it) },
-                onNewDirectory = { pending = FileAction.CreateDirectory(it) },
-                onRename = { pending = FileAction.Rename(it) },
-                onDelete = { pending = FileAction.Delete(it) },
-            )
-
-            Box(Modifier.width(1.dp).fillMaxHeight().background(palette.border))
-        }
-
-        Column(Modifier.weight(1f).fillMaxHeight()) {
-            TabStrip(
-                state = state,
-                palette = palette,
-                onSelect = { controller.select(it) },
-                onOpenSearch = { searchOpen = true },
-                onClose = { controller.close(it) },
-            )
-
-            Box(Modifier.fillMaxWidth().height(1.dp).background(palette.border))
 
             Box(
                 Modifier.weight(1f).pointerInput(settings.autoHideExplorer) {
@@ -319,9 +402,39 @@ public fun EditorScreen(
 
             Box(Modifier.fillMaxWidth().height(1.dp).background(palette.border))
 
+                if (settings.showKeyBar) {
+                    KeyBar(
+                        palette = palette,
+                        onText = { text -> editor?.commitText(text) },
+                        onMove = { delta ->
+                            editor?.let { target ->
+                                val text = target.text
+                                val cursor = target.cursor
+                                val line = cursor.leftLine
+                                val column = cursor.leftColumn
+                                if (delta < 0) {
+                                    if (column > 0) {
+                                        target.setSelection(line, column - 1)
+                                    } else if (line > 0) {
+                                        target.setSelection(line - 1, text.getColumnCount(line - 1))
+                                    }
+                                } else if (column < text.getColumnCount(line)) {
+                                    target.setSelection(line, column + 1)
+                                } else if (line < text.lineCount - 1) {
+                                    target.setSelection(line + 1, 0)
+                                }
+                            }
+                        },
+                        onUndo = { editor?.undo() },
+                        onRedo = { editor?.redo() },
+                    )
+                }
+
             StatusBar(
                 state = state,
                 rootPath = root.path,
+                cursorLabel = "$cursorLine:$cursorColumn",
+                onGoto = { gotoOpen = true },
                 palette = palette,
                 onSave = { editor?.getText()?.toString()?.let { controller.saveFromText(it) } },
                 onUndo = { editor?.undo() },
@@ -829,6 +942,8 @@ private fun EmptyState(palette: EditorPalette) {
 private fun StatusBar(
     state: EditorUiState,
     rootPath: String,
+    cursorLabel: String,
+    onGoto: () -> Unit,
     palette: EditorPalette,
     onUndo: () -> Unit,
     onRedo: () -> Unit,
@@ -855,6 +970,16 @@ private fun StatusBar(
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f).padding(start = 8.dp),
         )
+
+        if (state.activePath != null) {
+            Text(
+                text = cursorLabel,
+                color = Color.White.copy(alpha = 0.85f),
+                fontSize = 9.sp,
+                fontFamily = FontFamily.Monospace,
+                modifier = Modifier.clickable(onClick = onGoto).padding(horizontal = 6.dp),
+            )
+        }
 
         Row(verticalAlignment = Alignment.CenterVertically) {
             StatusAction(label = "\u21B6", onClick = onUndo)
@@ -1205,5 +1330,55 @@ private fun BarAction(
         contentAlignment = Alignment.Center,
     ) {
         Text(text = label, color = tint, fontSize = 12.sp)
+    }
+}
+
+/** Characters offered by the quick key bar, in display order. */
+private val KEY_BAR_TEXT_KEYS: List<String> =
+    listOf("{", "}", "(", ")", "[", "]", "\"", "'", "/", "\\", "-", "=", ":", ";", "_")
+
+/** Row of one-tap keys shown above the status bar. */
+@Composable
+private fun KeyBar(
+    palette: EditorPalette,
+    onText: (String) -> Unit,
+    onMove: (Int) -> Unit,
+    onUndo: () -> Unit,
+    onRedo: () -> Unit,
+) {
+    Row(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .background(palette.panel)
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = 3.dp, vertical = 3.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        KeyChip(label = "Tab", palette = palette, onClick = { onText("\t") })
+        KeyChip(label = "\u2190", palette = palette, onClick = { onMove(-1) })
+        KeyChip(label = "\u2192", palette = palette, onClick = { onMove(1) })
+
+        KEY_BAR_TEXT_KEYS.forEach { key ->
+            KeyChip(label = key, palette = palette, onClick = { onText(key) })
+        }
+
+        KeyChip(label = "\u21B6", palette = palette, onClick = onUndo)
+        KeyChip(label = "\u21B7", palette = palette, onClick = onRedo)
+    }
+}
+
+@Composable
+private fun KeyChip(label: String, palette: EditorPalette, onClick: () -> Unit) {
+    Box(
+        modifier =
+            Modifier
+                .padding(horizontal = 2.dp)
+                .background(palette.background, RoundedCornerShape(3.dp))
+                .clickable(onClick = onClick)
+                .padding(horizontal = 8.dp, vertical = 5.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(text = label, color = palette.text, fontSize = 11.sp, fontFamily = FontFamily.Monospace)
     }
 }

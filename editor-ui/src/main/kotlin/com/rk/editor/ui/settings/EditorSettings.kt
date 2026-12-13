@@ -23,6 +23,7 @@ public data class EditorSettings(
     /** Collapse the explorer once the user starts editing; the activity bar brings it back. */
     val autoHideExplorer: Boolean = true,
     val tabSize: Int = DEFAULT_TAB_SIZE,
+    val showKeyBar: Boolean = true,
 ) {
     /** Returns a copy with every numeric field clamped into its supported range. */
     public fun normalized(): EditorSettings =

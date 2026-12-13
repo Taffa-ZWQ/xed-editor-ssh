@@ -29,6 +29,7 @@ public class PreferencesSettingsStore(
                 surfaceOpacity = prefs.getFloat(KEY_SURFACE_OPACITY, defaults.surfaceOpacity),
                 autoHideExplorer = prefs.getBoolean(KEY_AUTO_HIDE, defaults.autoHideExplorer),
                 tabSize = prefs.getInt(KEY_TAB_SIZE, defaults.tabSize),
+                showKeyBar = prefs.getBoolean(KEY_KEY_BAR, defaults.showKeyBar),
             )
             .normalized()
     }
@@ -48,6 +49,7 @@ public class PreferencesSettingsStore(
             .putFloat(KEY_SURFACE_OPACITY, normalized.surfaceOpacity)
             .putBoolean(KEY_AUTO_HIDE, normalized.autoHideExplorer)
             .putInt(KEY_TAB_SIZE, normalized.tabSize)
+            .putBoolean(KEY_KEY_BAR, normalized.showKeyBar)
             .apply()
     }
 
@@ -63,5 +65,6 @@ public class PreferencesSettingsStore(
         const val KEY_SURFACE_OPACITY: String = "surfaceOpacity"
         const val KEY_AUTO_HIDE: String = "autoHideExplorer"
         const val KEY_TAB_SIZE: String = "tabSize"
+        const val KEY_KEY_BAR: String = "showKeyBar"
     }
 }

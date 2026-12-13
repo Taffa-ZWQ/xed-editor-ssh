@@ -247,6 +247,13 @@ public fun SettingsScreen(
                 onCheckedChange = { onChange(settings.copy(wordWrap = it)) },
             )
 
+            SwitchRow(
+                label = "快捷按键条",
+                checked = settings.showKeyBar,
+                palette = palette,
+                onCheckedChange = { onChange(settings.copy(showKeyBar = it)) },
+            )
+
             Spacer(Modifier.height(16.dp))
 
             Box(Modifier.fillMaxWidth().height(1.dp).background(palette.border))
