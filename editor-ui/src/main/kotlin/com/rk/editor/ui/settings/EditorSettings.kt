@@ -16,6 +16,7 @@ public data class EditorSettings(
     val showLineNumbers: Boolean = true,
     val wordWrap: Boolean = false,
     val sidebarWidth: Int = DEFAULT_SIDEBAR_WIDTH,
+    val boldText: Boolean = true,
 ) {
     /** Returns a copy with every numeric field clamped into its supported range. */
     public fun normalized(): EditorSettings =

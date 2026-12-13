@@ -23,6 +23,7 @@ public class PreferencesSettingsStore(
                 showLineNumbers = prefs.getBoolean(KEY_LINE_NUMBERS, defaults.showLineNumbers),
                 wordWrap = prefs.getBoolean(KEY_WORD_WRAP, defaults.wordWrap),
                 sidebarWidth = prefs.getInt(KEY_SIDEBAR_WIDTH, defaults.sidebarWidth),
+                boldText = prefs.getBoolean(KEY_BOLD_TEXT, defaults.boldText),
             )
             .normalized()
     }
@@ -36,6 +37,7 @@ public class PreferencesSettingsStore(
             .putBoolean(KEY_LINE_NUMBERS, normalized.showLineNumbers)
             .putBoolean(KEY_WORD_WRAP, normalized.wordWrap)
             .putInt(KEY_SIDEBAR_WIDTH, normalized.sidebarWidth)
+            .putBoolean(KEY_BOLD_TEXT, normalized.boldText)
             .apply()
     }
 
@@ -45,5 +47,6 @@ public class PreferencesSettingsStore(
         const val KEY_LINE_NUMBERS: String = "showLineNumbers"
         const val KEY_WORD_WRAP: String = "wordWrap"
         const val KEY_SIDEBAR_WIDTH: String = "sidebarWidth"
+        const val KEY_BOLD_TEXT: String = "boldText"
     }
 }

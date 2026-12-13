@@ -125,11 +125,19 @@ public fun SettingsScreen(
             )
 
             SwitchRow(
+                label = "粗体",
+                checked = settings.boldText,
+                palette = palette,
+                onCheckedChange = { onChange(settings.copy(boldText = it)) },
+            )
+
+            SwitchRow(
                 label = "显示行号",
                 checked = settings.showLineNumbers,
                 palette = palette,
                 onCheckedChange = { onChange(settings.copy(showLineNumbers = it)) },
             )
+
 
             SwitchRow(
                 label = "自动换行",

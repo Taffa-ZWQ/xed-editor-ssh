@@ -3,6 +3,7 @@ package com.rk.editor.ui.screen
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
+import android.graphics.Typeface
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
@@ -206,11 +207,9 @@ public fun EditorScreen(
 
             StatusBar(
                 state = state,
-                languageName = Languages.displayName(activeScope),
                 rootPath = root.path,
                 palette = palette,
                 onSave = { editor?.getText()?.toString()?.let { controller.saveFromText(it) } },
-                onReload = { controller.reload(); reloadToken++ },
                 onUndo = { editor?.undo() },
                 onRedo = { editor?.redo() },
                 onOpenSettings = { showSettings = true },
@@ -554,12 +553,26 @@ private fun TabItem(
 }
 
 /** Values that require a Sora relayout, diffed to avoid re-laying out on every recomposition. */
-private data class CodeStyleKey(val fontSize: Float, val lineNumbers: Boolean, val wordWrap: Boolean) {
+private data class CodeStyleKey(
+    val fontSize: Float,
+    val lineNumbers: Boolean,
+    val wordWrap: Boolean,
+    val bold: Boolean,
+) {
     companion object {
         fun of(settings: EditorSettings): CodeStyleKey =
-            CodeStyleKey(settings.fontSize, settings.showLineNumbers, settings.wordWrap)
+            CodeStyleKey(
+                fontSize = settings.fontSize,
+                lineNumbers = settings.showLineNumbers,
+                wordWrap = settings.wordWrap,
+                bold = settings.boldText,
+            )
     }
 }
+
+/** Monospace typeface in the requested weight; the default one reads too thin on dark backgrounds. */
+private fun codeTypeface(bold: Boolean): Typeface =
+    Typeface.create(Typeface.MONOSPACE, if (bold) Typeface.BOLD else Typeface.NORMAL)
 
 @Composable
 private fun CodeSurface(
@@ -578,7 +591,7 @@ private fun CodeSurface(
     key(session.file.path, reloadToken) {
         val scheme = remember { SoraColorScheme(palette) }
         var lastStyle by remember { mutableStateOf(CodeStyleKey.of(settings)) }
-        var lastPalette by remember { mutableStateOf(palette) }
+        var lastPalette by remember { mutableStateOf<EditorPalette?>(null) }
         var editorRef by remember { mutableStateOf<CodeEditor?>(null) }
         var appliedScope by remember { mutableStateOf<String?>(null) }
         var appliedDark by remember { mutableStateOf<Boolean?>(null) }
@@ -590,8 +603,11 @@ private fun CodeSurface(
             factory = { ctx ->
                 CodeEditor(ctx).apply {
                     setColorScheme(scheme)
+                    // The scheme only paints itself once it is handed a palette, and the first frame must not be white.
+                    scheme.setPalette(palette)
                     setText(session.document.text)
                     setTextSize(settings.fontSize)
+                    setTypefaceText(codeTypeface(settings.boldText))
                     setLineNumberEnabled(settings.showLineNumbers)
                     setWordwrap(settings.wordWrap)
                     setEditable(true)
@@ -612,6 +628,7 @@ private fun CodeSurface(
                     view.setTextSize(settings.fontSize)
                     view.setLineNumberEnabled(settings.showLineNumbers)
                     view.setWordwrap(settings.wordWrap)
+                    view.setTypefaceText(codeTypeface(settings.boldText))
                     lastStyle = style
                 }
             },
@@ -656,6 +673,7 @@ private fun CodeSurface(
         }
     }
 }
+
 @Composable
 private fun EmptyState(palette: EditorPalette) {
     Column(
@@ -673,15 +691,13 @@ private fun EmptyState(palette: EditorPalette) {
 private fun StatusBar(
     state: EditorUiState,
     rootPath: String,
-    languageName: String,
     palette: EditorPalette,
     onUndo: () -> Unit,
     onRedo: () -> Unit,
     onSave: () -> Unit,
-    onReload: () -> Unit,
     onOpenSettings: () -> Unit,
 ) {
-    // Absolute paths eat the whole status bar, so only the workspace-relative part is shown.
+    // Absolute paths eat the whole bar, so show only the workspace-relative part.
     val displayPath =
         state.activePath?.let { path ->
             path.removePrefix(rootPath.trimEnd('/') + "/").takeIf { it.isNotEmpty() && it != path }
@@ -691,7 +707,6 @@ private fun StatusBar(
     Row(
         modifier = Modifier.fillMaxWidth().height(24.dp).background(palette.accent),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween,
     ) {
         Text(
             text = displayPath ?: "未打开文件",
@@ -704,20 +719,12 @@ private fun StatusBar(
         )
 
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                text = languageName,
-                color = Color.White.copy(alpha = 0.85f),
-                fontSize = 9.sp,
-                modifier = Modifier.padding(end = 4.dp),
-            )
-
             StatusAction(label = "\u21B6", onClick = onUndo)
             StatusAction(label = "\u21B7", onClick = onRedo)
             StatusAction(label = "保存", onClick = onSave)
-            StatusAction(label = "重载", onClick = onReload)
 
             if (state.activeIsDirty) {
-                Text(text = "\u25CF", color = Color.White, fontSize = 9.sp, modifier = Modifier.padding(end = 4.dp))
+                Text(text = "\u25CF", color = Color.White, fontSize = 9.sp, modifier = Modifier.padding(end = 2.dp))
             }
 
             StatusAction(label = "\u2699", onClick = onOpenSettings)
@@ -731,7 +738,7 @@ private fun StatusAction(label: String, onClick: () -> Unit) {
         text = label,
         color = Color.White,
         fontSize = 9.sp,
-        modifier = Modifier.clickable(onClick = onClick).padding(horizontal = 7.dp),
+        modifier = Modifier.clickable(onClick = onClick).padding(horizontal = 6.dp),
     )
 }
 
@@ -770,21 +777,37 @@ private fun flattenTree(root: FileSource, expanded: Set<String>): List<TreeRow> 
     walk(root, 0)
     return rows
 }
-
 /** Accent colour of the dot shown in front of a file, derived from its extension. */
 private fun fileColor(name: String, palette: EditorPalette): Color =
     when (name.substringAfterLast('.', "").lowercase()) {
         "kt",
         "kts",
-        "java" -> palette.keyword
+        "java",
+        "rs",
+        "c",
+        "h",
+        "cpp",
+        "cc",
+        "hpp" -> palette.keyword
         "md",
         "txt" -> palette.accent
         "json",
         "yml",
         "yaml",
-        "toml" -> palette.warning
+        "toml",
+        "ini",
+        "conf" -> palette.warning
+        "html",
+        "htm",
+        "xml",
+        "css" -> palette.number
+        "go",
+        "py",
         "sh",
         "bash" -> palette.string
+        "sql",
+        "diff",
+        "patch" -> palette.comment
         else -> palette.textMuted
     }
 
