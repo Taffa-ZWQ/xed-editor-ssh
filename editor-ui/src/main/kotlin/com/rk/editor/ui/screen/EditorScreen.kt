@@ -158,6 +158,7 @@ public fun EditorScreen(
             Sidebar(
                 width = settings.sidebarWidth.dp,
                 currentDir = currentDir,
+                activePath = state.activePath,
                 rows = rows,
                 palette = palette,
                 onToggleDirectory = { path ->
@@ -206,6 +207,7 @@ public fun EditorScreen(
             StatusBar(
                 state = state,
                 languageName = Languages.displayName(activeScope),
+                rootPath = root.path,
                 palette = palette,
                 onSave = { editor?.getText()?.toString()?.let { controller.saveFromText(it) } },
                 onReload = { controller.reload(); reloadToken++ },
@@ -312,6 +314,7 @@ private fun ActivityBar(
 private fun Sidebar(
     width: Dp,
     currentDir: FileSource,
+    activePath: String?,
     rows: List<TreeRow>,
     palette: EditorPalette,
     onToggleDirectory: (String) -> Unit,
@@ -347,6 +350,7 @@ private fun Sidebar(
             items(items = rows, key = { it.path }) { row ->
                 FileRow(
                     row = row,
+                    active = row.path == activePath,
                     palette = palette,
                     onToggle = { onToggleDirectory(row.path) },
                     onOpen = onOpen,
@@ -412,6 +416,7 @@ private fun FileRow(
         Row(
             modifier =
                 Modifier.fillMaxWidth()
+                    .background(if (active) palette.tabActive else Color.Transparent)
                     .combinedClickable(
                         onClick = { if (row.isDirectory) onToggle() else onOpen(row.source) },
                         onLongClick = { menuOpen = true },
@@ -509,34 +514,41 @@ private fun TabItem(
     onSelect: (String) -> Unit,
     onClose: (String) -> Unit,
 ) {
-    Row(
-        modifier =
-            Modifier.fillMaxHeight()
-                .background(if (active) palette.tabActive else palette.tabInactive)
-                .clickable { onSelect(document.path) }
-                .padding(horizontal = 9.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            text = document.title,
-            color = if (active) palette.text else palette.textMuted,
-            fontSize = 11.sp,
-            maxLines = 1,
-        )
+    Box(Modifier.fillMaxHeight()) {
+        Row(
+            modifier =
+                Modifier.fillMaxHeight()
+                    .background(if (active) palette.tabActive else palette.tabInactive)
+                    .clickable { onSelect(document.path) }
+                    .padding(horizontal = 9.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = document.title,
+                color = if (active) palette.text else palette.textMuted,
+                fontSize = 11.sp,
+                maxLines = 1,
+            )
 
-        if (document.dirty) {
-            Spacer(Modifier.width(5.dp))
-            Box(Modifier.size(5.dp).background(palette.warning, CircleShape))
+            if (document.dirty) {
+                Spacer(Modifier.width(5.dp))
+                Box(Modifier.size(5.dp).background(palette.warning, CircleShape))
+            }
+
+            Spacer(Modifier.width(7.dp))
+
+            Icon(
+                imageVector = Icons.Filled.Close,
+                contentDescription = "关闭",
+                tint = palette.textMuted,
+                modifier = Modifier.size(13.dp).clickable { onClose(document.path) },
+            )
         }
 
-        Spacer(Modifier.width(7.dp))
-
-        Icon(
-            imageVector = Icons.Filled.Close,
-            contentDescription = "关闭",
-            tint = palette.textMuted,
-            modifier = Modifier.size(13.dp).clickable { onClose(document.path) },
-        )
+        // VS Code marks the active tab with a thin accent bar on top.
+        if (active) {
+            Box(Modifier.align(Alignment.TopStart).fillMaxWidth().height(2.dp).background(palette.accent))
+        }
     }
 }
 
@@ -645,14 +657,21 @@ private fun CodeSurface(
 }
 @Composable
 private fun EmptyState(palette: EditorPalette) {
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        Text(text = "从左侧资源管理器中选择文件", color = palette.textMuted, fontSize = 12.sp)
+    Column(
+        modifier = Modifier.fillMaxSize(),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(text = "Xed Lite", color = palette.text.copy(alpha = 0.5f), fontSize = 22.sp)
+        Spacer(Modifier.height(6.dp))
+        Text(text = "从左侧资源管理器选择文件开始编辑", color = palette.textMuted, fontSize = 11.sp)
     }
 }
 
 @Composable
 private fun StatusBar(
     state: EditorUiState,
+    rootPath: String,
     languageName: String,
     palette: EditorPalette,
     onUndo: () -> Unit,
@@ -661,13 +680,20 @@ private fun StatusBar(
     onReload: () -> Unit,
     onOpenSettings: () -> Unit,
 ) {
+    // Absolute paths eat the whole status bar, so only the workspace-relative part is shown.
+    val displayPath =
+        state.activePath?.let { path ->
+            path.removePrefix(rootPath.trimEnd('/') + "/").takeIf { it.isNotEmpty() && it != path }
+                ?: path.substringAfterLast('/')
+        }
+
     Row(
         modifier = Modifier.fillMaxWidth().height(24.dp).background(palette.accent),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
         Text(
-            text = state.activePath ?: "未打开文件",
+            text = displayPath ?: "未打开文件",
             color = Color.White,
             fontSize = 9.sp,
             fontFamily = FontFamily.Monospace,
