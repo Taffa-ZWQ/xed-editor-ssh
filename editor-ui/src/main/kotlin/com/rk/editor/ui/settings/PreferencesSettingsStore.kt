@@ -24,6 +24,7 @@ public class PreferencesSettingsStore(
                 wordWrap = prefs.getBoolean(KEY_WORD_WRAP, defaults.wordWrap),
                 sidebarWidth = prefs.getInt(KEY_SIDEBAR_WIDTH, defaults.sidebarWidth),
                 boldText = prefs.getBoolean(KEY_BOLD_TEXT, defaults.boldText),
+                workspacePath = prefs.getString(KEY_WORKSPACE, defaults.workspacePath),
             )
             .normalized()
     }
@@ -38,6 +39,7 @@ public class PreferencesSettingsStore(
             .putBoolean(KEY_WORD_WRAP, normalized.wordWrap)
             .putInt(KEY_SIDEBAR_WIDTH, normalized.sidebarWidth)
             .putBoolean(KEY_BOLD_TEXT, normalized.boldText)
+            .putString(KEY_WORKSPACE, normalized.workspacePath)
             .apply()
     }
 
@@ -48,5 +50,6 @@ public class PreferencesSettingsStore(
         const val KEY_WORD_WRAP: String = "wordWrap"
         const val KEY_SIDEBAR_WIDTH: String = "sidebarWidth"
         const val KEY_BOLD_TEXT: String = "boldText"
+        const val KEY_WORKSPACE: String = "workspacePath"
     }
 }

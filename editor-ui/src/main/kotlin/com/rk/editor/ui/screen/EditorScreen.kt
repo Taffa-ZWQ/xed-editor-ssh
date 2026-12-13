@@ -62,6 +62,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.view.WindowCompat
 import com.rk.editor.core.io.FileSource
+import com.rk.editor.core.io.LocalFileSource
 import com.rk.editor.core.session.EditorSession
 import com.rk.editor.ui.controller.EditorController
 import com.rk.editor.ui.settings.EditorSettings
@@ -72,6 +73,7 @@ import com.rk.editor.ui.syntax.TextMateSupport
 import com.rk.editor.ui.theme.EditorPalette
 import com.rk.editor.ui.theme.EditorThemes
 import com.rk.editor.ui.theme.SoraColorScheme
+import com.rk.editor.ui.util.StorageAccess
 import io.github.rosemoe.sora.event.ContentChangeEvent
 import io.github.rosemoe.sora.widget.CodeEditor
 import kotlinx.coroutines.Dispatchers
@@ -101,6 +103,7 @@ public fun EditorScreen(
     root: FileSource,
     modifier: Modifier = Modifier,
     startWithSidebar: Boolean = true,
+    onWorkspaceChange: (String) -> Unit = {},
 ) {
     val state by controller.state.collectAsState()
     val settings = state.settings
@@ -127,11 +130,35 @@ public fun EditorScreen(
     var reloadToken by remember { mutableStateOf(0) }
     var pending by remember { mutableStateOf<FileAction?>(null) }
 
+    var folderPicker by remember { mutableStateOf(false) }
+
+    if (folderPicker) {
+        FolderPickerScreen(
+            startAt = remember { LocalFileSource(StorageAccess.sharedStorageRoot()) },
+            palette = palette,
+            onDismiss = { folderPicker = false },
+            onPick = { directory ->
+                folderPicker = false
+                onWorkspaceChange(directory.path)
+            },
+            modifier = modifier,
+        )
+        return
+    }
+
     if (showSettings) {
         SettingsScreen(
             settings = settings,
+            workspacePath = root.path,
             onBack = { showSettings = false },
             onChange = { controller.setSettings(it) },
+            onPickWorkspace = {
+                if (StorageAccess.hasAllFilesAccess(view.context)) {
+                    folderPicker = true
+                } else {
+                    StorageAccess.requestAllFilesAccess(view.context)
+                }
+            },
             modifier = modifier,
         )
         return

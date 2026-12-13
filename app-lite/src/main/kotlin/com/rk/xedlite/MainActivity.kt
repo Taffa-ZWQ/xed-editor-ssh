@@ -3,6 +3,7 @@ package com.rk.xedlite
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.runtime.mutableStateOf
 import com.rk.editor.core.io.LocalFileSource
 import com.rk.editor.ui.controller.EditorController
 import com.rk.editor.ui.screen.EditorScreen
@@ -12,21 +13,32 @@ import java.io.File
 /**
  * Entry point of the from-scratch editor.
  *
- * Nothing from the legacy `core:main` module is referenced: the app is just this Activity, [EditorScreen], and the
- * `:editor-core` domain model underneath.
+ * The workspace root is state, not a constant: picking a folder in the settings page swaps the root in place, so the
+ * explorer refreshes without recreating the Activity.
  */
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        val workspace = File(getExternalFilesDir(null), "workspace").apply { mkdirs() }
-        seedWorkspace(workspace)
+        val settingsStore = PreferencesSettingsStore(this)
+        val controller = EditorController(settingsStore = settingsStore)
 
-        val controller = EditorController(settingsStore = PreferencesSettingsStore(this))
-        val root = LocalFileSource(workspace)
+        val defaultWorkspace = File(getExternalFilesDir(null), "workspace").apply { mkdirs() }
+        seedWorkspace(defaultWorkspace)
+
+        // A stored path may point at a folder the user has since deleted or lost access to.
+        val stored = settingsStore.load().workspacePath?.takeIf { File(it).isDirectory }
+        val rootState = mutableStateOf(LocalFileSource(stored ?: defaultWorkspace.absolutePath))
 
         setContent {
-            EditorScreen(controller = controller, root = root)
+            EditorScreen(
+                controller = controller,
+                root = rootState.value,
+                onWorkspaceChange = { path ->
+                    settingsStore.save(settingsStore.load().copy(workspacePath = path))
+                    rootState.value = LocalFileSource(path)
+                },
+            )
         }
     }
 

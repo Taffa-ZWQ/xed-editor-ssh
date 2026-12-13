@@ -51,6 +51,8 @@ public class LocalFileSource(private val file: File) : FileSource {
         return if (file.renameTo(target)) LocalFileSource(target) else null
     }
 
+    override fun parent(): FileSource? = file.parentFile?.let { LocalFileSource(it) }
+
     override fun delete(): Boolean = runCatching { file.deleteRecursively() }.getOrDefault(false)
 
     /** Rejects path traversal and separators so a rename or create cannot escape its directory. */

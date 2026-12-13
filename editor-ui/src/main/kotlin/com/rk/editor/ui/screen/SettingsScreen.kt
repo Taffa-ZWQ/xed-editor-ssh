@@ -31,6 +31,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.rk.editor.ui.settings.EditorSettings
@@ -48,8 +49,10 @@ import kotlin.math.roundToInt
 @Composable
 public fun SettingsScreen(
     settings: EditorSettings,
+    workspacePath: String?,
     onBack: () -> Unit,
     onChange: (EditorSettings) -> Unit,
+    onPickWorkspace: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val theme = EditorThemes.resolve(settings.themeId)
@@ -82,6 +85,29 @@ public fun SettingsScreen(
         Box(Modifier.fillMaxWidth().height(1.dp).background(palette.border))
 
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+            SectionHeader(text = "工作区", palette = palette)
+
+            Text(
+                text = workspacePath ?: "未设置",
+                color = palette.textMuted,
+                fontSize = 10.sp,
+                fontFamily = FontFamily.Monospace,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp),
+            )
+
+            Row(
+                modifier =
+                    Modifier.fillMaxWidth()
+                        .clickable(onClick = onPickWorkspace)
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(text = "更换工作区", color = palette.accent, fontSize = 12.sp, modifier = Modifier.weight(1f))
+                Text(text = "\u203A", color = palette.textMuted, fontSize = 14.sp)
+            }
+
             SectionHeader(text = "外观", palette = palette)
 
             Text(

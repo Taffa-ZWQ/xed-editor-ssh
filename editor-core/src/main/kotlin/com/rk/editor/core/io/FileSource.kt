@@ -56,6 +56,9 @@ public interface FileSource {
      */
     public fun rename(newName: String): FileSource?
 
+    /** Parent directory, or null at the filesystem root. */
+    public fun parent(): FileSource?
+
     /** Deletes this entry, recursively for directories. */
     public fun delete(): Boolean
 }
