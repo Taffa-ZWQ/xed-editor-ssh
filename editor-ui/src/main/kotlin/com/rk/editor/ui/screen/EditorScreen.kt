@@ -55,6 +55,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
@@ -177,7 +179,10 @@ public fun EditorScreen(
     val activeScope = remember(state.activePath) { state.active?.let { Languages.scopeFor(it.title) } }
 
     Box(modifier = modifier.fillMaxSize()) {
-        ThemeBackdrop(backdrop = backdrop, modifier = Modifier.fillMaxSize())
+        ThemeBackdrop(
+            backdrop = backdrop.copy(dim = settings.backdropDim),
+            modifier = Modifier.fillMaxSize(),
+        )
 
     Row(
         modifier =
@@ -225,7 +230,18 @@ public fun EditorScreen(
 
             Box(Modifier.fillMaxWidth().height(1.dp).background(palette.border))
 
-            Box(Modifier.weight(1f)) {
+            Box(
+                Modifier.weight(1f).pointerInput(settings.autoHideExplorer) {
+                    if (!settings.autoHideExplorer) return@pointerInput
+
+                    awaitPointerEventScope {
+                        while (true) {
+                            val event = awaitPointerEvent()
+                            if (event.type == PointerEventType.Press) showSidebar = false
+                        }
+                    }
+                },
+            ) {
                 if (session == null) {
                     EmptyState(palette)
                 } else {
@@ -648,7 +664,7 @@ private fun CodeSurface(
                     setColorScheme(scheme)
                     // The scheme only paints itself once it is handed a palette, and the first frame must not be white.
                     scheme.setPalette(palette)
-                    scheme.setTranslucent(backdropActive)
+                    scheme.setSurfaceOpacity(if (backdropActive) settings.surfaceOpacity else 1f)
                     setBackgroundColor(android.graphics.Color.TRANSPARENT)
                     setText(session.document.text)
                     setTextSize(settings.fontSize)
@@ -663,7 +679,7 @@ private fun CodeSurface(
                 }
             },
             update = { view ->
-                scheme.setTranslucent(backdropActive)
+                scheme.setSurfaceOpacity(if (backdropActive) settings.surfaceOpacity else 1f)
 
                 if (lastPalette != palette) {
                     scheme.setPalette(palette)

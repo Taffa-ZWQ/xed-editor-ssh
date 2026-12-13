@@ -18,12 +18,17 @@ public data class EditorSettings(
     val sidebarWidth: Int = DEFAULT_SIDEBAR_WIDTH,
     val boldText: Boolean = true,
     val workspacePath: String? = null,
+    val backdropDim: Float = DEFAULT_BACKDROP_DIM,
+    val surfaceOpacity: Float = DEFAULT_SURFACE_OPACITY,
+    val autoHideExplorer: Boolean = false,
 ) {
     /** Returns a copy with every numeric field clamped into its supported range. */
     public fun normalized(): EditorSettings =
         copy(
             fontSize = fontSize.coerceIn(MIN_FONT_SIZE, MAX_FONT_SIZE),
             sidebarWidth = sidebarWidth.coerceIn(MIN_SIDEBAR_WIDTH, MAX_SIDEBAR_WIDTH),
+            backdropDim = backdropDim.coerceIn(0f, 1f),
+            surfaceOpacity = surfaceOpacity.coerceIn(0.15f, 1f),
         )
 
     public companion object {
@@ -40,5 +45,8 @@ public data class EditorSettings(
 
         /** The explorer width slider moves in 4dp steps. */
         public const val SIDEBAR_WIDTH_STEPS: Int = 50
+
+        public const val DEFAULT_BACKDROP_DIM: Float = 0.20f
+        public const val DEFAULT_SURFACE_OPACITY: Float = 0.55f
     }
 }

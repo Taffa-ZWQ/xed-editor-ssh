@@ -164,6 +164,26 @@ public fun SettingsScreen(
                 Text(text = "\u203A", color = palette.textMuted, fontSize = 14.sp)
             }
 
+            SliderRow(
+                label = "背景遮罩",
+                value = settings.backdropDim,
+                valueRange = 0f..1f,
+                steps = 19,
+                display = { "${(it * 100).roundToInt()}%" },
+                palette = palette,
+                onValueChange = { onChange(settings.copy(backdropDim = it)) },
+            )
+
+            SliderRow(
+                label = "编辑区不透明度",
+                value = settings.surfaceOpacity,
+                valueRange = 0.15f..1f,
+                steps = 16,
+                display = { "${(it * 100).roundToInt()}%" },
+                palette = palette,
+                onValueChange = { onChange(settings.copy(surfaceOpacity = it)) },
+            )
+
             SectionHeader(text = "资源管理器", palette = palette)
 
             SliderRow(
@@ -174,6 +194,13 @@ public fun SettingsScreen(
                 display = { "${it.roundToInt()} dp" },
                 palette = palette,
                 onValueChange = { onChange(settings.copy(sidebarWidth = it.roundToInt())) },
+            )
+
+            SwitchRow(
+                label = "点击编辑区收起侧栏",
+                checked = settings.autoHideExplorer,
+                palette = palette,
+                onCheckedChange = { onChange(settings.copy(autoHideExplorer = it)) },
             )
 
             SectionHeader(text = "编辑器", palette = palette)

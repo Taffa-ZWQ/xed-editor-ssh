@@ -25,6 +25,9 @@ public class PreferencesSettingsStore(
                 sidebarWidth = prefs.getInt(KEY_SIDEBAR_WIDTH, defaults.sidebarWidth),
                 boldText = prefs.getBoolean(KEY_BOLD_TEXT, defaults.boldText),
                 workspacePath = prefs.getString(KEY_WORKSPACE, defaults.workspacePath),
+                backdropDim = prefs.getFloat(KEY_BACKDROP_DIM, defaults.backdropDim),
+                surfaceOpacity = prefs.getFloat(KEY_SURFACE_OPACITY, defaults.surfaceOpacity),
+                autoHideExplorer = prefs.getBoolean(KEY_AUTO_HIDE, defaults.autoHideExplorer),
             )
             .normalized()
     }
@@ -40,6 +43,9 @@ public class PreferencesSettingsStore(
             .putInt(KEY_SIDEBAR_WIDTH, normalized.sidebarWidth)
             .putBoolean(KEY_BOLD_TEXT, normalized.boldText)
             .putString(KEY_WORKSPACE, normalized.workspacePath)
+            .putFloat(KEY_BACKDROP_DIM, normalized.backdropDim)
+            .putFloat(KEY_SURFACE_OPACITY, normalized.surfaceOpacity)
+            .putBoolean(KEY_AUTO_HIDE, normalized.autoHideExplorer)
             .apply()
     }
 
@@ -51,5 +57,8 @@ public class PreferencesSettingsStore(
         const val KEY_SIDEBAR_WIDTH: String = "sidebarWidth"
         const val KEY_BOLD_TEXT: String = "boldText"
         const val KEY_WORKSPACE: String = "workspacePath"
+        const val KEY_BACKDROP_DIM: String = "backdropDim"
+        const val KEY_SURFACE_OPACITY: String = "surfaceOpacity"
+        const val KEY_AUTO_HIDE: String = "autoHideExplorer"
     }
 }
