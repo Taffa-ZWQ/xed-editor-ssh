@@ -85,6 +85,6 @@ internal class SoraColorScheme(palette: EditorPalette) : EditorColorScheme() {
         const val TOKEN_COLOR_OFFSET: Int = 255
 
         /** Opacity of the code surface when a backdrop is active. */
-        const val SURFACE_ALPHA: Float = 0.82f
+        const val SURFACE_ALPHA: Float = 0.55f
     }
 }

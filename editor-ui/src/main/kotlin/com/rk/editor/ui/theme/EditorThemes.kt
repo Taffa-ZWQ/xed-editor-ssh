@@ -23,6 +23,14 @@ public object EditorThemes {
     /** Increments whenever the theme list changes. */
     public val revision: StateFlow<Int> = revisionFlow.asStateFlow()
 
+    /**
+     * Invoked whenever the custom theme list changes, so a host can persist it.
+     *
+     * Fires on register, unregister and [loadJson]; the host is expected to serialise [custom] with
+     * [EditorTheme.toJson].
+     */
+    public var onCustomThemesChanged: ((List<EditorTheme>) -> Unit)? = null
+
     /** Themes that ship with the editor. */
     public fun builtIn(): List<EditorTheme> = builtInThemes
 
@@ -38,17 +46,25 @@ public object EditorThemes {
     /** Finds a theme by id, falling back to [VsCodeThemes.Dark]. */
     public fun resolve(id: String?): EditorTheme = id?.let { byId(it) } ?: VsCodeThemes.Dark
 
+    private fun notifyCustomThemesChanged(): Unit {
+        onCustomThemesChanged?.invoke(custom())
+    }
+
     /** Adds or replaces a custom theme. */
     public fun register(theme: EditorTheme): Unit {
         customThemes.removeAll { it.id == theme.id }
         customThemes.add(theme)
         revisionFlow.value++
+        notifyCustomThemesChanged()
     }
 
     /** Removes a custom theme; built-in themes cannot be unregistered. */
     public fun unregister(id: String): Boolean {
         val removed = customThemes.removeAll { it.id == id }
-        if (removed) revisionFlow.value++
+        if (removed) {
+            revisionFlow.value++
+            notifyCustomThemesChanged()
+        }
         return removed
     }
 

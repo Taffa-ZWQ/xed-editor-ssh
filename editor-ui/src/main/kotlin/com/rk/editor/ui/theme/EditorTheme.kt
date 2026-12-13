@@ -143,7 +143,7 @@ public data class EditorTheme(
                             else -> EditorBackdrop.Kind.None
                         },
                     path = backdropObject?.optString("path").orEmpty(),
-                    dim = backdropObject?.optDouble("dim", 0.55)?.toFloat() ?: 0.55f,
+                    dim = backdropObject?.optDouble("dim", 0.2)?.toFloat() ?: 0.2f,
                 )
 
             return EditorTheme(

@@ -14,7 +14,7 @@ public data class EditorBackdrop(
     /** Absolute file path of the picture or video; ignored when [type] is [Kind.None]. */
     val path: String = "",
     /** Black scrim on top of the media, 0 = none, 1 = fully black. */
-    val dim: Float = 0.55f,
+    val dim: Float = 0.20f,
 ) {
     /** Kind of media used as backdrop. */
     public enum class Kind {

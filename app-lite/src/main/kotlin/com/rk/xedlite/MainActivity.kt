@@ -8,6 +8,7 @@ import com.rk.editor.core.io.LocalFileSource
 import com.rk.editor.ui.controller.EditorController
 import com.rk.editor.ui.screen.EditorScreen
 import com.rk.editor.ui.settings.PreferencesSettingsStore
+import com.rk.editor.ui.theme.EditorThemes
 import java.io.File
 
 /**
@@ -21,6 +22,15 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
 
         val settingsStore = PreferencesSettingsStore(this)
+        // Restore imported themes before the callback is wired, so loading does not write back to disk.
+        val themePrefs = getSharedPreferences("xed-themes", MODE_PRIVATE)
+        themePrefs.getStringSet("custom", emptySet())?.forEach { json ->
+            runCatching { EditorThemes.loadJson(json) }
+        }
+        EditorThemes.onCustomThemesChanged = { themes ->
+            themePrefs.edit().putStringSet("custom", themes.map { it.toJson() }.toSet()).apply()
+        }
+
         val controller = EditorController(settingsStore = settingsStore)
 
         val defaultWorkspace = File(getExternalFilesDir(null), "workspace").apply { mkdirs() }
