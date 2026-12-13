@@ -215,6 +215,16 @@ public fun SettingsScreen(
                 onValueChange = { onChange(settings.copy(fontSize = it)) },
             )
 
+            SliderRow(
+                label = "Tab 宽度",
+                value = settings.tabSize.toFloat(),
+                valueRange = EditorSettings.MIN_TAB_SIZE.toFloat()..EditorSettings.MAX_TAB_SIZE.toFloat(),
+                steps = EditorSettings.TAB_SIZE_STEPS,
+                display = { "${it.roundToInt()}" },
+                palette = palette,
+                onValueChange = { onChange(settings.copy(tabSize = it.roundToInt())) },
+            )
+
             SwitchRow(
                 label = "粗体",
                 checked = settings.boldText,

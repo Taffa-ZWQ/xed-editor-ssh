@@ -12,6 +12,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -54,12 +55,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
@@ -83,6 +86,7 @@ import com.rk.editor.ui.theme.EditorThemes
 import com.rk.editor.ui.theme.SoraColorScheme
 import com.rk.editor.ui.util.StorageAccess
 import io.github.rosemoe.sora.event.ContentChangeEvent
+import io.github.rosemoe.sora.widget.EditorSearcher
 import io.github.rosemoe.sora.widget.CodeEditor
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -138,7 +142,30 @@ public fun EditorScreen(
     var showSidebar by rememberSaveable { mutableStateOf(startWithSidebar) }
     var showSettings by rememberSaveable { mutableStateOf(false) }
     var reloadToken by remember { mutableStateOf(0) }
+    var searchOpen by rememberSaveable { mutableStateOf(false) }
+    var replaceVisible by rememberSaveable { mutableStateOf(false) }
+    var searchQuery by remember { mutableStateOf("") }
+    var searchReplacement by remember { mutableStateOf("") }
+    var searchInfo by remember { mutableStateOf("") }
+    var searchTick by remember { mutableStateOf(0) }
     var pending by remember { mutableStateOf<FileAction?>(null) }
+    LaunchedEffect(searchOpen, searchQuery, searchTick, editor) {
+        val target = editor ?: return@LaunchedEffect
+        if (!searchOpen) return@LaunchedEffect
+
+        val searcher = target.searcher
+        if (searchQuery.isEmpty()) {
+            searcher.stopSearch()
+            searchInfo = ""
+            return@LaunchedEffect
+        }
+
+        runCatching {
+            searcher.search(searchQuery, EditorSearcher.SearchOptions(false, false))
+            val total = searcher.matchedPositionCount
+            searchInfo = if (total <= 0) "0/0" else "${searcher.currentMatchedPositionIndex + 1}/$total"
+        }
+    }
 
     var folderPicker by remember { mutableStateOf(false) }
 
@@ -174,6 +201,36 @@ public fun EditorScreen(
         )
         return
     }
+
+                if (searchOpen) {
+                    SearchBar(
+                        query = searchQuery,
+                        onQueryChange = { searchQuery = it },
+                        replacement = searchReplacement,
+                        onReplacementChange = { searchReplacement = it },
+                        info = searchInfo,
+                        replaceVisible = replaceVisible,
+                        palette = palette,
+                        onPrevious = { editor?.searcher?.gotoPrevious() },
+                        onNext = { editor?.searcher?.gotoNext() },
+                        onReplace = {
+                            editor?.searcher?.replaceCurrentMatch(searchReplacement)
+                            searchTick++
+                        },
+                        onReplaceAll = {
+                            editor?.searcher?.replaceAll(searchReplacement)
+                            searchTick++
+                        },
+                        onToggleReplace = { replaceVisible = !replaceVisible },
+                        onClose = {
+                            searchOpen = false
+                            editor?.searcher?.stopSearch()
+                            searchInfo = ""
+                        },
+                    )
+
+                    Box(Modifier.fillMaxWidth().height(1.dp).background(palette.border))
+                }
 
     val session = state.activePath?.let { controller.session(it) }
     val activeScope = remember(state.activePath) { state.active?.let { Languages.scopeFor(it.title) } }
@@ -225,6 +282,7 @@ public fun EditorScreen(
                 state = state,
                 palette = palette,
                 onSelect = { controller.select(it) },
+                onOpenSearch = { searchOpen = true },
                 onClose = { controller.close(it) },
             )
 
@@ -539,6 +597,7 @@ private fun TabStrip(
     state: EditorUiState,
     palette: EditorPalette,
     onSelect: (String) -> Unit,
+    onOpenSearch: () -> Unit,
     onClose: (String) -> Unit,
 ) {
     Row(
@@ -560,6 +619,18 @@ private fun TabStrip(
                     onClose = onClose,
                 )
             }
+        }
+
+        Box(
+            modifier = Modifier.fillMaxHeight().clickable(onClick = onOpenSearch).padding(horizontal = 8.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = Icons.Filled.Search,
+                contentDescription = "查找",
+                tint = palette.textMuted,
+                modifier = Modifier.size(15.dp),
+            )
         }
     }
 }
@@ -616,6 +687,7 @@ private data class CodeStyleKey(
     val lineNumbers: Boolean,
     val wordWrap: Boolean,
     val bold: Boolean,
+    val tabSize: Int,
 ) {
     companion object {
         fun of(settings: EditorSettings): CodeStyleKey =
@@ -624,6 +696,7 @@ private data class CodeStyleKey(
                 lineNumbers = settings.showLineNumbers,
                 wordWrap = settings.wordWrap,
                 bold = settings.boldText,
+                tabSize = settings.tabSize,
             )
     }
 }
@@ -671,6 +744,7 @@ private fun CodeSurface(
                     setTypefaceText(codeTypeface(settings.boldText))
                     setLineNumberEnabled(settings.showLineNumbers)
                     setWordwrap(settings.wordWrap)
+                    setTabWidth(settings.tabSize)
                     setEditable(true)
                     // Subscribed after setText, so loading a file does not count as an edit.
                     subscribeEvent(ContentChangeEvent::class.java) { _, _ -> edits.tryEmit(Unit) }
@@ -691,6 +765,7 @@ private fun CodeSurface(
                     view.setTextSize(settings.fontSize)
                     view.setLineNumberEnabled(settings.showLineNumbers)
                     view.setWordwrap(settings.wordWrap)
+                    view.setTabWidth(settings.tabSize)
                     view.setTypefaceText(codeTypeface(settings.boldText))
                     lastStyle = style
                 }
@@ -1005,4 +1080,130 @@ private fun VideoBackdrop(path: String) {
             }
         },
     )
+}
+
+/** Compact find & replace bar shown between the tab strip and the code surface. */
+@Composable
+private fun SearchBar(
+    query: String,
+    onQueryChange: (String) -> Unit,
+    replacement: String,
+    onReplacementChange: (String) -> Unit,
+    info: String,
+    replaceVisible: Boolean,
+    palette: EditorPalette,
+    onPrevious: () -> Unit,
+    onNext: () -> Unit,
+    onReplace: () -> Unit,
+    onReplaceAll: () -> Unit,
+    onToggleReplace: () -> Unit,
+    onClose: () -> Unit,
+) {
+    Column(Modifier.fillMaxWidth().background(palette.panel)) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(start = 6.dp, end = 2.dp, top = 4.dp, bottom = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            CompactField(
+                value = query,
+                placeholder = "查找",
+                onValueChange = onQueryChange,
+                palette = palette,
+                modifier = Modifier.weight(1f),
+            )
+
+            Spacer(Modifier.width(6.dp))
+
+            Text(
+                text = info,
+                color = palette.textMuted,
+                fontSize = 9.sp,
+                fontFamily = FontFamily.Monospace,
+                modifier = Modifier.width(38.dp),
+            )
+
+            BarAction(label = "\u2191", onClick = onPrevious, palette = palette)
+            BarAction(label = "\u2193", onClick = onNext, palette = palette)
+            BarAction(
+                label = "\u21C4",
+                onClick = onToggleReplace,
+                palette = palette,
+                tint = if (replaceVisible) palette.accent else palette.textMuted,
+            )
+            BarAction(label = "\u2715", onClick = onClose, palette = palette)
+        }
+
+        if (replaceVisible) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(start = 6.dp, end = 6.dp, bottom = 5.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                CompactField(
+                    value = replacement,
+                    placeholder = "替换为",
+                    onValueChange = onReplacementChange,
+                    palette = palette,
+                    modifier = Modifier.weight(1f),
+                )
+
+                Text(
+                    text = "替换",
+                    color = palette.accent,
+                    fontSize = 11.sp,
+                    modifier = Modifier.clickable(onClick = onReplace).padding(horizontal = 6.dp, vertical = 4.dp),
+                )
+
+                Text(
+                    text = "全部",
+                    color = palette.accent,
+                    fontSize = 11.sp,
+                    modifier = Modifier.clickable(onClick = onReplaceAll).padding(horizontal = 6.dp, vertical = 4.dp),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun CompactField(
+    value: String,
+    placeholder: String,
+    onValueChange: (String) -> Unit,
+    palette: EditorPalette,
+    modifier: Modifier = Modifier,
+) {
+    Box(
+        modifier =
+            modifier
+                .background(palette.background, RoundedCornerShape(3.dp))
+                .padding(horizontal = 7.dp, vertical = 6.dp),
+    ) {
+        if (value.isEmpty()) {
+            Text(text = placeholder, color = palette.textMuted, fontSize = 11.sp)
+        }
+
+        BasicTextField(
+            value = value,
+            onValueChange = onValueChange,
+            singleLine = true,
+            textStyle = TextStyle(color = palette.text, fontSize = 11.sp, fontFamily = FontFamily.Monospace),
+            cursorBrush = SolidColor(palette.accent),
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
+}
+
+@Composable
+private fun BarAction(
+    label: String,
+    onClick: () -> Unit,
+    palette: EditorPalette,
+    tint: Color = palette.textMuted,
+) {
+    Box(
+        modifier = Modifier.clickable(onClick = onClick).padding(horizontal = 6.dp, vertical = 4.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(text = label, color = tint, fontSize = 12.sp)
+    }
 }

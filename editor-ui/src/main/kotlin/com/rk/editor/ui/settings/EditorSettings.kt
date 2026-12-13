@@ -22,6 +22,7 @@ public data class EditorSettings(
     val surfaceOpacity: Float = DEFAULT_SURFACE_OPACITY,
     /** Collapse the explorer once the user starts editing; the activity bar brings it back. */
     val autoHideExplorer: Boolean = true,
+    val tabSize: Int = DEFAULT_TAB_SIZE,
 ) {
     /** Returns a copy with every numeric field clamped into its supported range. */
     public fun normalized(): EditorSettings =
@@ -30,6 +31,7 @@ public data class EditorSettings(
             sidebarWidth = sidebarWidth.coerceIn(MIN_SIDEBAR_WIDTH, MAX_SIDEBAR_WIDTH),
             backdropDim = backdropDim.coerceIn(0f, 1f),
             surfaceOpacity = surfaceOpacity.coerceIn(0.15f, 1f),
+            tabSize = tabSize.coerceIn(MIN_TAB_SIZE, MAX_TAB_SIZE),
         )
 
     public companion object {
@@ -49,5 +51,10 @@ public data class EditorSettings(
 
         public const val DEFAULT_BACKDROP_DIM: Float = 0.20f
         public const val DEFAULT_SURFACE_OPACITY: Float = 0.55f
+
+        public const val MIN_TAB_SIZE: Int = 2
+        public const val MAX_TAB_SIZE: Int = 8
+        public const val DEFAULT_TAB_SIZE: Int = 4
+        public const val TAB_SIZE_STEPS: Int = 5
     }
 }

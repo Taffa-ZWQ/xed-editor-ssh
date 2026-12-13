@@ -28,6 +28,7 @@ public class PreferencesSettingsStore(
                 backdropDim = prefs.getFloat(KEY_BACKDROP_DIM, defaults.backdropDim),
                 surfaceOpacity = prefs.getFloat(KEY_SURFACE_OPACITY, defaults.surfaceOpacity),
                 autoHideExplorer = prefs.getBoolean(KEY_AUTO_HIDE, defaults.autoHideExplorer),
+                tabSize = prefs.getInt(KEY_TAB_SIZE, defaults.tabSize),
             )
             .normalized()
     }
@@ -46,6 +47,7 @@ public class PreferencesSettingsStore(
             .putFloat(KEY_BACKDROP_DIM, normalized.backdropDim)
             .putFloat(KEY_SURFACE_OPACITY, normalized.surfaceOpacity)
             .putBoolean(KEY_AUTO_HIDE, normalized.autoHideExplorer)
+            .putInt(KEY_TAB_SIZE, normalized.tabSize)
             .apply()
     }
 
@@ -60,5 +62,6 @@ public class PreferencesSettingsStore(
         const val KEY_BACKDROP_DIM: String = "backdropDim"
         const val KEY_SURFACE_OPACITY: String = "surfaceOpacity"
         const val KEY_AUTO_HIDE: String = "autoHideExplorer"
+        const val KEY_TAB_SIZE: String = "tabSize"
     }
 }
