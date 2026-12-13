@@ -3,8 +3,11 @@ package com.rk.editor.ui.screen
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
+import android.graphics.BitmapFactory
 import android.graphics.Typeface
+import android.widget.VideoView
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.clickable
@@ -51,6 +54,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.TextStyle
@@ -70,6 +75,7 @@ import com.rk.editor.ui.state.EditorUiState
 import com.rk.editor.ui.state.OpenDocument
 import com.rk.editor.ui.syntax.Languages
 import com.rk.editor.ui.syntax.TextMateSupport
+import com.rk.editor.ui.theme.EditorBackdrop
 import com.rk.editor.ui.theme.EditorPalette
 import com.rk.editor.ui.theme.EditorThemes
 import com.rk.editor.ui.theme.SoraColorScheme
@@ -104,11 +110,13 @@ public fun EditorScreen(
     modifier: Modifier = Modifier,
     startWithSidebar: Boolean = true,
     onWorkspaceChange: (String) -> Unit = {},
+    onResetWorkspace: () -> Unit = {},
 ) {
     val state by controller.state.collectAsState()
     val settings = state.settings
     val theme = EditorThemes.resolve(settings.themeId)
     val palette = theme.palette
+    val backdrop = theme.backdrop
     val view = LocalView.current
 
     LaunchedEffect(theme.dark) {
@@ -152,6 +160,7 @@ public fun EditorScreen(
             workspacePath = root.path,
             onBack = { showSettings = false },
             onChange = { controller.setSettings(it) },
+            onResetWorkspace = onResetWorkspace,
             onPickWorkspace = {
                 if (StorageAccess.hasAllFilesAccess(view.context)) {
                     folderPicker = true
@@ -167,11 +176,14 @@ public fun EditorScreen(
     val session = state.activePath?.let { controller.session(it) }
     val activeScope = remember(state.activePath) { state.active?.let { Languages.scopeFor(it.title) } }
 
+    Box(modifier = modifier.fillMaxSize()) {
+        ThemeBackdrop(backdrop = backdrop, modifier = Modifier.fillMaxSize())
+
     Row(
         modifier =
             modifier
                 .fillMaxSize()
-                .background(palette.background)
+                .background(if (backdrop.isActive) Color.Transparent else palette.background)
                 .windowInsetsPadding(WindowInsets.safeDrawing),
     ) {
         ActivityBar(
@@ -221,6 +233,7 @@ public fun EditorScreen(
                         session = session,
                         scope = activeScope,
                         themeDark = theme.dark,
+                        backdropActive = backdrop.isActive,
                         palette = palette,
                         settings = settings,
                         reloadToken = reloadToken,
@@ -242,6 +255,8 @@ public fun EditorScreen(
                 onOpenSettings = { showSettings = true },
             )
         }
+    }
+
     }
 
     when (val action = pending) {
@@ -606,6 +621,7 @@ private fun CodeSurface(
     session: EditorSession,
     scope: String?,
     themeDark: Boolean,
+    backdropActive: Boolean,
     palette: EditorPalette,
     settings: EditorSettings,
     reloadToken: Int,
@@ -632,6 +648,8 @@ private fun CodeSurface(
                     setColorScheme(scheme)
                     // The scheme only paints itself once it is handed a palette, and the first frame must not be white.
                     scheme.setPalette(palette)
+                    scheme.setTranslucent(backdropActive)
+                    setBackgroundColor(android.graphics.Color.TRANSPARENT)
                     setText(session.document.text)
                     setTextSize(settings.fontSize)
                     setTypefaceText(codeTypeface(settings.boldText))
@@ -645,6 +663,8 @@ private fun CodeSurface(
                 }
             },
             update = { view ->
+                scheme.setTranslucent(backdropActive)
+
                 if (lastPalette != palette) {
                     scheme.setPalette(palette)
                     lastPalette = palette
@@ -919,5 +939,54 @@ private fun ConfirmDialog(
             }
         },
         containerColor = palette.panel,
+    )
+}
+
+/** Paints the theme backdrop (picture or looping video) behind the editor shell. */
+@Composable
+private fun ThemeBackdrop(backdrop: EditorBackdrop, modifier: Modifier = Modifier) {
+    if (!backdrop.isActive) return
+
+    Box(modifier) {
+        when (backdrop.type) {
+            EditorBackdrop.Kind.Image -> {
+                val bitmap = remember(backdrop.path) {
+                    runCatching { BitmapFactory.decodeFile(backdrop.path) }.getOrNull()
+                }
+                if (bitmap != null) {
+                    Image(
+                        bitmap = bitmap.asImageBitmap(),
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
+            }
+
+            EditorBackdrop.Kind.Video -> VideoBackdrop(path = backdrop.path)
+
+            EditorBackdrop.Kind.None -> Unit
+        }
+
+        // A scrim keeps syntax colours readable on busy pictures.
+        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = backdrop.dim)))
+    }
+}
+
+@Composable
+private fun VideoBackdrop(path: String) {
+    AndroidView(
+        modifier = Modifier.fillMaxSize(),
+        factory = { context ->
+            VideoView(context).apply {
+                setVideoPath(path)
+                setOnPreparedListener { player ->
+                    player.isLooping = true
+                    player.setVolume(0f, 0f)
+                    start()
+                }
+                setOnErrorListener { _, _, _ -> true }
+            }
+        },
     )
 }

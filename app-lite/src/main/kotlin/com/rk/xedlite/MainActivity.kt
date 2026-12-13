@@ -31,13 +31,16 @@ class MainActivity : ComponentActivity() {
         val rootState = mutableStateOf(LocalFileSource(stored ?: defaultWorkspace.absolutePath))
 
         setContent {
+            val applyWorkspace: (String) -> Unit = { path ->
+                settingsStore.save(settingsStore.load().copy(workspacePath = path))
+                rootState.value = LocalFileSource(path)
+            }
+
             EditorScreen(
                 controller = controller,
                 root = rootState.value,
-                onWorkspaceChange = { path ->
-                    settingsStore.save(settingsStore.load().copy(workspacePath = path))
-                    rootState.value = LocalFileSource(path)
-                },
+                onWorkspaceChange = applyWorkspace,
+                onResetWorkspace = { applyWorkspace(defaultWorkspace.absolutePath) },
             )
         }
     }

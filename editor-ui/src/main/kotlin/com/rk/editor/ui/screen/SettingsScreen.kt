@@ -18,18 +18,24 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -53,8 +59,13 @@ public fun SettingsScreen(
     onBack: () -> Unit,
     onChange: (EditorSettings) -> Unit,
     onPickWorkspace: () -> Unit,
+    onResetWorkspace: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    var importOpen by remember { mutableStateOf(false) }
+    var importText by remember { mutableStateOf("") }
+    var importError by remember { mutableStateOf<String?>(null) }
+
     val theme = EditorThemes.resolve(settings.themeId)
     val palette = theme.palette
 
@@ -108,6 +119,17 @@ public fun SettingsScreen(
                 Text(text = "\u203A", color = palette.textMuted, fontSize = 14.sp)
             }
 
+            Row(
+                modifier =
+                    Modifier.fillMaxWidth()
+                        .clickable(onClick = onResetWorkspace)
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(text = "恢复默认工作区", color = palette.accent, fontSize = 12.sp, modifier = Modifier.weight(1f))
+                Text(text = "\u203A", color = palette.textMuted, fontSize = 14.sp)
+            }
+
             SectionHeader(text = "外观", palette = palette)
 
             Text(
@@ -124,6 +146,22 @@ public fun SettingsScreen(
                     palette = palette,
                     onClick = { onChange(settings.copy(themeId = candidate.id)) },
                 )
+            }
+
+            Row(
+                modifier =
+                    Modifier.fillMaxWidth()
+                        .clickable { importOpen = true }
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = "导入主题（粘贴 JSON）",
+                    color = palette.accent,
+                    fontSize = 12.sp,
+                    modifier = Modifier.weight(1f),
+                )
+                Text(text = "\u203A", color = palette.textMuted, fontSize = 14.sp)
             }
 
             SectionHeader(text = "资源管理器", palette = palette)
@@ -183,6 +221,57 @@ public fun SettingsScreen(
                 modifier = Modifier.padding(14.dp),
             )
         }
+    }
+    if (importOpen) {
+        AlertDialog(
+            onDismissRequest = { importOpen = false },
+            title = { Text(text = "导入主题", color = palette.text, fontSize = 14.sp) },
+            text = {
+                Column {
+                    Text(
+                        text = "粘贴主题 JSON，字段包含 id / name / dark / colors，可选 backdrop 背景",
+                        color = palette.textMuted,
+                        fontSize = 10.sp,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedTextField(
+                        value = importText,
+                        onValueChange = {
+                            importText = it
+                            importError = null
+                        },
+                        textStyle = TextStyle(color = palette.text, fontSize = 11.sp, fontFamily = FontFamily.Monospace),
+                        modifier = Modifier.fillMaxWidth().height(160.dp),
+                    )
+                    importError?.let { message ->
+                        Spacer(Modifier.height(6.dp))
+                        Text(text = message, color = palette.error, fontSize = 10.sp)
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        val imported = runCatching { EditorThemes.loadJson(importText) }.getOrNull()
+                        if (imported == null) {
+                            importError = "JSON 无效，请检查格式"
+                        } else {
+                            onChange(settings.copy(themeId = imported.id))
+                            importOpen = false
+                            importText = ""
+                        }
+                    }
+                ) {
+                    Text(text = "导入", color = palette.accent, fontSize = 13.sp)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { importOpen = false }) {
+                    Text(text = "取消", color = palette.textMuted, fontSize = 13.sp)
+                }
+            },
+            containerColor = palette.panel,
+        )
     }
 }
 

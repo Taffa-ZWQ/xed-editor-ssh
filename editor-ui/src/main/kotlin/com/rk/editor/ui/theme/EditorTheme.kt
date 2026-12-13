@@ -46,6 +46,7 @@ public data class EditorTheme(
     val displayName: String,
     val dark: Boolean,
     val palette: EditorPalette,
+    val backdrop: EditorBackdrop = EditorBackdrop(),
 ) {
     /** Serialises this theme to the JSON shape accepted by [fromJson]. */
     public fun toJson(): String {
@@ -75,8 +76,23 @@ public data class EditorTheme(
             .put("name", displayName)
             .put("dark", dark)
             .put("colors", colors)
+            .put("backdrop", backdropJson())
             .toString(2)
     }
+
+    /** Serialises [backdrop] into the shape accepted by [fromJson]. */
+    private fun backdropJson(): JSONObject =
+        JSONObject()
+            .put(
+                "type",
+                when (backdrop.type) {
+                    EditorBackdrop.Kind.Image -> "image"
+                    EditorBackdrop.Kind.Video -> "video"
+                    EditorBackdrop.Kind.None -> "none"
+                },
+            )
+            .put("path", backdrop.path)
+            .put("dim", backdrop.dim.toDouble())
 
     public companion object {
         /**
@@ -117,11 +133,25 @@ public data class EditorTheme(
                     number = pick("number", fallback.number),
                 )
 
+            val backdropObject = root.optJSONObject("backdrop")
+            val backdrop =
+                EditorBackdrop(
+                    type =
+                        when (backdropObject?.optString("type")?.lowercase()) {
+                            "image" -> EditorBackdrop.Kind.Image
+                            "video" -> EditorBackdrop.Kind.Video
+                            else -> EditorBackdrop.Kind.None
+                        },
+                    path = backdropObject?.optString("path").orEmpty(),
+                    dim = backdropObject?.optDouble("dim", 0.55)?.toFloat() ?: 0.55f,
+                )
+
             return EditorTheme(
                 id = root.optString("id").ifEmpty { "custom-" + Integer.toHexString(json.hashCode()) },
                 displayName = root.optString("name").ifEmpty { "Custom theme" },
                 dark = root.optBoolean("dark", true),
                 palette = palette,
+                backdrop = backdrop,
             )
         }
     }

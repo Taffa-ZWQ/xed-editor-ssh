@@ -16,6 +16,7 @@ import org.eclipse.tm4e.core.internal.theme.Theme
 internal class SoraColorScheme(palette: EditorPalette) : EditorColorScheme() {
     private var paletteRef: EditorPalette? = palette
     private var textMateTheme: Theme? = null
+    private var translucent: Boolean = false
 
     /** Re-paints this scheme with [palette]. */
     fun setPalette(palette: EditorPalette): Unit {
@@ -26,6 +27,13 @@ internal class SoraColorScheme(palette: EditorPalette) : EditorColorScheme() {
     /** Points token colour resolution at [theme]; pass null to fall back to the body colour. */
     fun setTextMateTheme(theme: Theme?): Unit {
         textMateTheme = theme
+    }
+
+    /** Lets a theme backdrop show through the code surface. */
+    fun setTranslucent(enabled: Boolean): Unit {
+        if (translucent == enabled) return
+        translucent = enabled
+        paletteRef?.let { paint(it) }
     }
 
     override fun applyDefault() {
@@ -42,9 +50,13 @@ internal class SoraColorScheme(palette: EditorPalette) : EditorColorScheme() {
     }
 
     private fun paint(palette: EditorPalette): Unit {
-        set(EditorColorScheme.WHOLE_BACKGROUND, palette.background)
+        // With a backdrop the surface turns semi transparent so the picture or video remains visible behind the text.
+        val surface = if (translucent) palette.background.copy(alpha = SURFACE_ALPHA) else palette.background
+        val gutter = if (translucent) surface else palette.sidebar
+
+        set(EditorColorScheme.WHOLE_BACKGROUND, surface)
         set(EditorColorScheme.TEXT_NORMAL, palette.text)
-        set(EditorColorScheme.LINE_NUMBER_BACKGROUND, palette.sidebar)
+        set(EditorColorScheme.LINE_NUMBER_BACKGROUND, gutter)
         set(EditorColorScheme.LINE_NUMBER, palette.gutterText)
         set(EditorColorScheme.LINE_NUMBER_CURRENT, palette.text)
         set(EditorColorScheme.LINE_DIVIDER, palette.border)
@@ -71,5 +83,8 @@ internal class SoraColorScheme(palette: EditorPalette) : EditorColorScheme() {
     private companion object {
         /** Sora encodes every TextMate token colour id as `fontStyleId + this offset`. */
         const val TOKEN_COLOR_OFFSET: Int = 255
+
+        /** Opacity of the code surface when a backdrop is active. */
+        const val SURFACE_ALPHA: Float = 0.82f
     }
 }
