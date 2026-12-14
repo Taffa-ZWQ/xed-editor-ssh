@@ -128,24 +128,7 @@ public fun EditorScreen(
     val state by controller.state.collectAsState()
     val settings = state.settings
     val theme = EditorThemes.resolve(settings.themeId)
-    val basePalette = theme.palette
-
-    // With a backdrop the chrome would read as opaque slabs pasted on the image,
-    // so it goes translucent and lets the picture show through.
-    val palette =
-        remember(basePalette, theme.backdrop.kind) {
-            if (theme.backdrop.isActive) {
-                basePalette.copy(
-                    background = basePalette.background.copy(alpha = 0.70f),
-                    panel = basePalette.panel.copy(alpha = 0.80f),
-                    sidebar = basePalette.sidebar.copy(alpha = 0.80f),
-                    accent = basePalette.accent.copy(alpha = 0.88f),
-                    border = basePalette.border.copy(alpha = 0.50f),
-                )
-            } else {
-                basePalette
-            }
-        }
+    val palette = theme.palette
     val backdrop = theme.backdrop
     val view = LocalView.current
 
@@ -220,7 +203,7 @@ public fun EditorScreen(
     if (folderPicker) {
         FolderPickerScreen(
             startAt = remember { LocalFileSource(StorageAccess.sharedStorageRoot()) },
-            palette = basePalette,
+            palette = palette,
             onDismiss = { folderPicker = false },
             onPick = { directory ->
                 folderPicker = false
@@ -295,7 +278,7 @@ public fun EditorScreen(
                     Text(text = "取消", color = palette.textMuted)
                 }
             },
-            containerColor = basePalette.panel,
+            containerColor = palette.panel,
         )
     }
 
@@ -317,7 +300,7 @@ public fun EditorScreen(
     ) {
         ActivityBar(
             expanded = showSidebar,
-            palette = basePalette,
+            palette = palette,
             onToggle = { showSidebar = !showSidebar },
             onOpenSettings = { showSettings = true },
         )
@@ -1167,7 +1150,7 @@ private fun NameDialog(
                 Text(text = "取消", color = palette.textMuted, fontSize = 13.sp)
             }
         },
-        containerColor = palette.panel.copy(alpha = 1f),
+        containerColor = palette.panel,
     )
 }
 
@@ -1193,7 +1176,7 @@ private fun ConfirmDialog(
                 Text(text = "取消", color = palette.textMuted, fontSize = 13.sp)
             }
         },
-        containerColor = palette.panel.copy(alpha = 1f),
+        containerColor = palette.panel,
     )
 }
 
