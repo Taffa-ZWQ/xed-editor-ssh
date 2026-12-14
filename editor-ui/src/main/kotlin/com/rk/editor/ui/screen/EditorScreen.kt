@@ -330,6 +330,7 @@ public fun EditorScreen(
             }
         }
         Column(Modifier.weight(1f).fillMaxHeight()) {
+            if (state.documents.isNotEmpty()) {
             TabStrip(
                 state = state,
                 palette = palette,
@@ -339,6 +340,7 @@ public fun EditorScreen(
             )
 
             Box(Modifier.fillMaxWidth().height(1.dp).background(palette.border))
+            }
             AnimatedVisibility(
                 visible = searchOpen,
                 enter = expandVertically(),
@@ -398,7 +400,11 @@ public fun EditorScreen(
                 }
 
                 if (session == null) {
-                    EmptyState(palette)
+                    EmptyState(
+                        palette = palette,
+                        root = currentDir,
+                        onOpen = { controller.open(it) },
+                    )
                 } else {
                     CodeSurface(
                         session = session,
@@ -955,15 +961,55 @@ private fun CodeSurface(
 }
 
 @Composable
-private fun EmptyState(palette: EditorPalette) {
+private fun EmptyState(
+    palette: EditorPalette,
+    root: FileSource,
+    onOpen: (FileSource) -> Unit,
+) {
+    var files by remember(root) { mutableStateOf<List<FileSource>>(emptyList()) }
+
+    LaunchedEffect(root) {
+        files =
+            runCatching { root.children().filter { !it.isDirectory } }
+                .getOrDefault(emptyList())
+    }
+
     Column(
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier.fillMaxSize().padding(horizontal = 28.dp).verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(text = "Xed Lite", color = palette.text.copy(alpha = 0.5f), fontSize = 22.sp)
         Spacer(Modifier.height(6.dp))
-        Text(text = "从左侧资源管理器选择文件开始编辑", color = palette.textMuted, fontSize = 11.sp)
+        Text(text = "从左侧资源管理器选择文件，或点下面任意文件开始编辑", color = palette.textMuted, fontSize = 11.sp)
+
+        if (files.isNotEmpty()) {
+            Spacer(Modifier.height(22.dp))
+
+            Column(Modifier.fillMaxWidth()) {
+                Text(text = "工作区文件", color = palette.textMuted, fontSize = 10.sp)
+                Spacer(Modifier.height(4.dp))
+
+                files.take(10).forEach { file ->
+                    Box(
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .clickable { onOpen(file) }
+                                .padding(horizontal = 6.dp, vertical = 7.dp),
+                    ) {
+                        Text(
+                            text = file.name,
+                            color = palette.text,
+                            fontSize = 12.sp,
+                            fontFamily = FontFamily.Monospace,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+            }
+        }
     }
 }
 
