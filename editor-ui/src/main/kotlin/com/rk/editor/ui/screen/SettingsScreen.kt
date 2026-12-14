@@ -35,6 +35,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
@@ -62,6 +63,7 @@ public fun SettingsScreen(
     onResetWorkspace: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    var tab by remember { mutableStateOf(SettingsTab.Editor) }
     var importOpen by remember { mutableStateOf(false) }
     var importText by remember { mutableStateOf("") }
     var importError by remember { mutableStateOf<String?>(null) }
@@ -71,6 +73,7 @@ public fun SettingsScreen(
 
     val revision by EditorThemes.revision.collectAsState()
     val themes = remember(revision) { EditorThemes.all() }
+    val builtInThemeIds = remember(revision) { EditorThemes.builtIn().map { it.id }.toSet() }
 
     Column(
         modifier =
@@ -87,7 +90,7 @@ public fun SettingsScreen(
                 modifier = Modifier.fillMaxHeight().clickable(onClick = onBack).padding(horizontal = 11.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(text = "\u2190", color = palette.text, fontSize = 14.sp)
+                Text(text = "\u2190", color = palette.text, fontSize = 19.sp)
             }
 
             Text(text = "设置", color = palette.text, fontSize = 12.sp)
@@ -95,7 +98,11 @@ public fun SettingsScreen(
 
         Box(Modifier.fillMaxWidth().height(1.dp).background(palette.border))
 
+        CategoryTabs(current = tab, palette = palette, onSelect = { tab = it })
+        Box(Modifier.fillMaxWidth().height(1.dp).background(palette.border))
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+            when (tab) {
+                SettingsTab.Editor -> {
             SectionHeader(text = "工作区", palette = palette)
 
             Text(
@@ -116,7 +123,7 @@ public fun SettingsScreen(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(text = "更换工作区", color = palette.accent, fontSize = 12.sp, modifier = Modifier.weight(1f))
-                Text(text = "\u203A", color = palette.textMuted, fontSize = 14.sp)
+                Text(text = "\u203A", color = palette.textMuted, fontSize = 17.sp)
             }
 
             Row(
@@ -127,7 +134,7 @@ public fun SettingsScreen(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(text = "恢复默认工作区", color = palette.accent, fontSize = 12.sp, modifier = Modifier.weight(1f))
-                Text(text = "\u203A", color = palette.textMuted, fontSize = 14.sp)
+                Text(text = "\u203A", color = palette.textMuted, fontSize = 17.sp)
             }
 
             SectionHeader(text = "外观", palette = palette)
@@ -145,6 +152,17 @@ public fun SettingsScreen(
                     selected = candidate.id == settings.themeId,
                     palette = palette,
                     onClick = { onChange(settings.copy(themeId = candidate.id)) },
+                    onDelete =
+                        if (candidate.id in builtInThemeIds) {
+                            null
+                        } else {
+                            {
+                                runCatching { EditorThemes.unregister(candidate.id) }
+                                if (settings.themeId == candidate.id) {
+                                    onChange(settings.copy(themeId = EditorThemes.builtIn().first().id))
+                                }
+                            }
+                        },
                 )
             }
 
@@ -161,7 +179,7 @@ public fun SettingsScreen(
                     fontSize = 12.sp,
                     modifier = Modifier.weight(1f),
                 )
-                Text(text = "\u203A", color = palette.textMuted, fontSize = 14.sp)
+                Text(text = "\u203A", color = palette.textMuted, fontSize = 17.sp)
             }
 
             SliderRow(
@@ -264,6 +282,22 @@ public fun SettingsScreen(
                 fontSize = 9.sp,
                 modifier = Modifier.padding(14.dp),
             )
+                }
+
+                SettingsTab.Ai ->
+                    CategoryPlaceholder(
+                        title = "AI 功能",
+                        hint = "还没有可配置的项，后续会加入模型与对话设置",
+                        palette = palette,
+                    )
+
+                SettingsTab.Terminal ->
+                    CategoryPlaceholder(
+                        title = "终端",
+                        hint = "还没有可配置的项，后续会加入 SSH 与 shell 设置",
+                        palette = palette,
+                    )
+            }
         }
     }
     if (importOpen) {
@@ -335,6 +369,7 @@ private fun ThemeRow(
     selected: Boolean,
     palette: EditorPalette,
     onClick: () -> Unit,
+    onDelete: (() -> Unit)? = null,
 ) {
     Row(
         modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 9.dp),
@@ -342,15 +377,24 @@ private fun ThemeRow(
     ) {
         Row {
             listOf(theme.palette.background, theme.palette.keyword, theme.palette.string, theme.palette.comment)
-                .forEach { swatch -> Box(Modifier.size(11.dp).background(swatch)) }
+                .forEach { swatch -> Box(Modifier.size(16.dp).background(swatch)) }
         }
 
-        Spacer(Modifier.width(11.dp))
+        Spacer(Modifier.width(12.dp))
 
         Text(text = theme.displayName, color = palette.text, fontSize = 12.sp, modifier = Modifier.weight(1f))
 
         if (selected) {
-            Text(text = "\u2713", color = palette.accent, fontSize = 12.sp)
+            Text(text = "\u2713", color = palette.accent, fontSize = 15.sp)
+        }
+
+        if (onDelete != null) {
+            Box(
+                modifier = Modifier.clickable(onClick = onDelete).padding(start = 12.dp, end = 2.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(text = "\u2715", color = palette.textMuted, fontSize = 15.sp)
+            }
         }
     }
 }
@@ -414,5 +458,55 @@ private fun SwitchRow(
                     uncheckedTrackColor = palette.panel,
                 ),
         )
+    }
+}
+
+/** Top-level grouping of the settings page. */
+private enum class SettingsTab(val label: String) {
+    Editor("编辑器"),
+    Ai("AI"),
+    Terminal("终端"),
+}
+
+@Composable
+private fun CategoryTabs(current: SettingsTab, palette: EditorPalette, onSelect: (SettingsTab) -> Unit) {
+    Row(Modifier.fillMaxWidth().height(42.dp).background(palette.panel)) {
+        SettingsTab.values().forEach { tab ->
+            val selected = tab == current
+
+            Box(
+                modifier = Modifier.fillMaxHeight().clickable { onSelect(tab) }.padding(horizontal = 18.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(
+                        text = tab.label,
+                        color = if (selected) palette.accent else palette.textMuted,
+                        fontSize = 13.sp,
+                    )
+
+                    Spacer(Modifier.height(3.dp))
+
+                    Box(
+                        Modifier
+                            .width(20.dp)
+                            .height(2.dp)
+                            .background(if (selected) palette.accent else Color.Transparent),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CategoryPlaceholder(title: String, hint: String, palette: EditorPalette) {
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(top = 90.dp, start = 30.dp, end = 30.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(text = title, color = palette.textMuted, fontSize = 13.sp)
+        Spacer(Modifier.height(8.dp))
+        Text(text = hint, color = palette.textMuted.copy(alpha = 0.75f), fontSize = 11.sp)
     }
 }

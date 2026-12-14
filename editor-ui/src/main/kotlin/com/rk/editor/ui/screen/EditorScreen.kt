@@ -558,7 +558,7 @@ private fun ActivityBar(
                 )
             }
 
-            Text(text = "\u2630", color = if (expanded) palette.text else palette.textMuted, fontSize = 14.sp)
+            Text(text = "\u2630", color = if (expanded) palette.text else palette.textMuted, fontSize = 16.sp)
         }
 
         Spacer(Modifier.weight(1f))
@@ -567,7 +567,7 @@ private fun ActivityBar(
             modifier = Modifier.fillMaxWidth().height(40.dp).clickable(onClick = onOpenSettings),
             contentAlignment = Alignment.Center,
         ) {
-            Text(text = "\u2699", color = palette.textMuted, fontSize = 16.sp)
+            Text(text = "\u2699", color = palette.textMuted, fontSize = 19.sp)
         }
 
         Spacer(Modifier.height(4.dp))
