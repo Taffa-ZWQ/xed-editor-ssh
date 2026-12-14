@@ -971,7 +971,7 @@ private fun EmptyState(
 
     LaunchedEffect(root) {
         files =
-            runCatching { root.children().filter { !it.isDirectory } }
+            runCatching { root.children().filter { !it.isDirectory() } }
                 .getOrDefault(emptyList())
     }
 
