@@ -286,16 +286,12 @@ public fun EditorScreen(
     val activeScope = remember(state.activePath) { state.active?.let { Languages.scopeFor(it.title) } }
 
     Box(modifier = modifier.fillMaxSize()) {
-        ThemeBackdrop(
-            backdrop = backdrop.copy(dim = settings.backdropDim),
-            modifier = Modifier.fillMaxSize(),
-        )
 
     Row(
         modifier =
             modifier
                 .fillMaxSize()
-                .background(if (backdrop.isActive) Color.Transparent else palette.background)
+                .background(palette.background)
                 .windowInsetsPadding(WindowInsets.systemBars),
     ) {
         ActivityBar(
@@ -392,6 +388,15 @@ public fun EditorScreen(
                     }
                 },
             ) {
+                ThemeBackdrop(
+                    backdrop = backdrop.copy(dim = settings.backdropDim),
+                    modifier = Modifier.matchParentSize(),
+                )
+
+                if (session == null && backdrop.isActive) {
+                    Box(Modifier.matchParentSize().background(Color.Black.copy(alpha = 0.45f)))
+                }
+
                 if (session == null) {
                     EmptyState(palette)
                 } else {
