@@ -24,6 +24,13 @@ public data class EditorSettings(
     val autoHideExplorer: Boolean = true,
     val tabSize: Int = DEFAULT_TAB_SIZE,
     val showKeyBar: Boolean = true,
+    /** SSH target of the built-in terminal. Empty host means "not configured yet". */
+    val sshHost: String = "",
+    val sshPort: Int = DEFAULT_SSH_PORT,
+    val sshUser: String = "root",
+    val sshPassword: String = "",
+    /** Absolute paths of recently opened files, most recent first. */
+    val recentFiles: List<String> = emptyList(),
 ) {
     /** Returns a copy with every numeric field clamped into its supported range. */
     public fun normalized(): EditorSettings =
@@ -33,6 +40,8 @@ public data class EditorSettings(
             backdropDim = backdropDim.coerceIn(0f, 1f),
             surfaceOpacity = surfaceOpacity.coerceIn(0.15f, 1f),
             tabSize = tabSize.coerceIn(MIN_TAB_SIZE, MAX_TAB_SIZE),
+            sshPort = sshPort.coerceIn(1, 65535),
+            recentFiles = recentFiles.distinct().take(MAX_RECENT_FILES),
         )
 
     public companion object {
@@ -57,5 +66,7 @@ public data class EditorSettings(
         public const val MAX_TAB_SIZE: Int = 8
         public const val DEFAULT_TAB_SIZE: Int = 4
         public const val TAB_SIZE_STEPS: Int = 5
+        public const val DEFAULT_SSH_PORT: Int = 22
+        public const val MAX_RECENT_FILES: Int = 12
     }
 }

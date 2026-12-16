@@ -38,4 +38,5 @@ dependencies {
     implementation(libs.androidx.compose.runtime)
     implementation(libs.androidx.activity.compose)
     implementation(libs.kotlinx.coroutines)
+    implementation(libs.jsch)
 }

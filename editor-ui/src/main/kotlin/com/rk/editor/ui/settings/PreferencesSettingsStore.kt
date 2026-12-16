@@ -30,6 +30,13 @@ public class PreferencesSettingsStore(
                 autoHideExplorer = prefs.getBoolean(KEY_AUTO_HIDE, defaults.autoHideExplorer),
                 tabSize = prefs.getInt(KEY_TAB_SIZE, defaults.tabSize),
                 showKeyBar = prefs.getBoolean(KEY_KEY_BAR, defaults.showKeyBar),
+                sshHost = prefs.getString(KEY_SSH_HOST, defaults.sshHost) ?: defaults.sshHost,
+                sshPort = prefs.getInt(KEY_SSH_PORT, defaults.sshPort),
+                sshUser = prefs.getString(KEY_SSH_USER, defaults.sshUser) ?: defaults.sshUser,
+                sshPassword = prefs.getString(KEY_SSH_PASSWORD, defaults.sshPassword) ?: defaults.sshPassword,
+                recentFiles =
+                    prefs.getString(KEY_RECENT, null)?.split("\n")?.filter { it.isNotBlank() }
+                        ?: defaults.recentFiles,
             )
             .normalized()
     }
@@ -50,6 +57,11 @@ public class PreferencesSettingsStore(
             .putBoolean(KEY_AUTO_HIDE, normalized.autoHideExplorer)
             .putInt(KEY_TAB_SIZE, normalized.tabSize)
             .putBoolean(KEY_KEY_BAR, normalized.showKeyBar)
+            .putString(KEY_SSH_HOST, normalized.sshHost)
+            .putInt(KEY_SSH_PORT, normalized.sshPort)
+            .putString(KEY_SSH_USER, normalized.sshUser)
+            .putString(KEY_SSH_PASSWORD, normalized.sshPassword)
+            .putString(KEY_RECENT, normalized.recentFiles.joinToString("\n"))
             .apply()
     }
 
@@ -66,5 +78,10 @@ public class PreferencesSettingsStore(
         const val KEY_AUTO_HIDE: String = "autoHideExplorer"
         const val KEY_TAB_SIZE: String = "tabSize"
         const val KEY_KEY_BAR: String = "showKeyBar"
+        const val KEY_SSH_HOST: String = "sshHost"
+        const val KEY_SSH_PORT: String = "sshPort"
+        const val KEY_SSH_USER: String = "sshUser"
+        const val KEY_SSH_PASSWORD: String = "sshPassword"
+        const val KEY_RECENT: String = "recentFiles"
     }
 }

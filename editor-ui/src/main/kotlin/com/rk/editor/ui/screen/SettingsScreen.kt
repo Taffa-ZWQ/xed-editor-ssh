@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.OutlinedTextField
@@ -39,6 +40,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -65,6 +68,8 @@ public fun SettingsScreen(
     modifier: Modifier = Modifier,
 ) {
     var importOpen by remember { mutableStateOf(false) }
+    var editingField by remember { mutableStateOf<TerminalField?>(null) }
+    var fieldText by remember { mutableStateOf("") }
     var importText by remember { mutableStateOf("") }
     var importError by remember { mutableStateOf<String?>(null) }
 
@@ -284,8 +289,61 @@ public fun SettingsScreen(
                     icon = "\u25B8",
                     tint = palette.warning,
                     title = "终端",
-                    subtitle = "还没有可配置的项，后续会加入 SSH 与 shell 设置",
+                    subtitle = "通过 SSH 连接 Linux 主机，例如 Ubuntu 服务器",
                     palette = palette,
+                )
+
+                ValueItem(
+                    icon = "\u2302",
+                    tint = palette.warning,
+                    label = "主机",
+                    value = settings.sshHost.ifBlank { "未设置" },
+                    palette = palette,
+                    onClick = {
+                        editingField = TerminalField.Host
+                        fieldText = settings.sshHost
+                    },
+                )
+
+                ValueItem(
+                    icon = "#",
+                    tint = palette.warning,
+                    label = "端口",
+                    value = settings.sshPort.toString(),
+                    palette = palette,
+                    onClick = {
+                        editingField = TerminalField.Port
+                        fieldText = settings.sshPort.toString()
+                    },
+                )
+
+                ValueItem(
+                    icon = "@",
+                    tint = palette.warning,
+                    label = "用户名",
+                    value = settings.sshUser.ifBlank { "未设置" },
+                    palette = palette,
+                    onClick = {
+                        editingField = TerminalField.User
+                        fieldText = settings.sshUser
+                    },
+                )
+
+                ValueItem(
+                    icon = "\u25CF",
+                    tint = palette.warning,
+                    label = "密码",
+                    value =
+                        if (settings.sshPassword.isEmpty()) {
+                            "未设置"
+                        } else {
+                            "\u2022".repeat(settings.sshPassword.length.coerceAtMost(10))
+                        },
+                    palette = palette,
+                    onClick = {
+                        editingField = TerminalField.Password
+                        fieldText = settings.sshPassword
+                    },
                 )
             }
 
@@ -296,6 +354,26 @@ public fun SettingsScreen(
                 modifier = Modifier.padding(horizontal = 22.dp, vertical = 14.dp),
             )
         }
+    }
+
+    editingField?.let { field ->
+        TextPromptDialog(
+            title = field.label,
+            initial = fieldText,
+            numeric = field == TerminalField.Port,
+            palette = palette,
+            onDismiss = { editingField = null },
+            onConfirm = { text ->
+                editingField = null
+                when (field) {
+                    TerminalField.Host -> onChange(settings.copy(sshHost = text))
+                    TerminalField.Port ->
+                        onChange(settings.copy(sshPort = text.toIntOrNull()?.coerceIn(1, 65535) ?: settings.sshPort))
+                    TerminalField.User -> onChange(settings.copy(sshUser = text))
+                    TerminalField.Password -> onChange(settings.copy(sshPassword = text))
+                }
+            },
+        )
     }
 
     if (importOpen) {
@@ -534,4 +612,77 @@ private fun ThemeRow(
             }
         }
     }
+}
+
+/** A row that shows a single configured value and opens an editor when tapped. */
+@Composable
+private fun ValueItem(
+    icon: String,
+    tint: Color,
+    label: String,
+    value: String,
+    palette: EditorPalette,
+    onClick: () -> Unit,
+) {
+    ItemRow(
+        icon = icon,
+        tint = tint,
+        title = label,
+        subtitle = value,
+        palette = palette,
+        onClick = onClick,
+        trailing = { Chevron(palette) },
+    )
+}
+
+/** Single-line text prompt used by the terminal card. */
+@Composable
+private fun TextPromptDialog(
+    title: String,
+    initial: String,
+    numeric: Boolean,
+    palette: EditorPalette,
+    onDismiss: () -> Unit,
+    onConfirm: (String) -> Unit,
+) {
+    var text by remember { mutableStateOf(initial) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(text = title, color = palette.text, fontSize = 14.sp) },
+        text = {
+            OutlinedTextField(
+                value = text,
+                onValueChange = { text = it },
+                singleLine = true,
+                textStyle = TextStyle(color = palette.text, fontSize = 13.sp, fontFamily = FontFamily.Monospace),
+                keyboardOptions =
+                    KeyboardOptions(
+                        keyboardType = if (numeric) KeyboardType.Number else KeyboardType.Text,
+                        autoCorrect = false,
+                        capitalization = KeyboardCapitalization.None,
+                    ),
+                modifier = Modifier.fillMaxWidth(),
+            )
+        },
+        confirmButton = {
+            TextButton(onClick = { onConfirm(text.trim()) }) {
+                Text(text = "确定", color = palette.accent)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(text = "取消", color = palette.textMuted)
+            }
+        },
+        containerColor = palette.panel,
+    )
+}
+
+/** Editable fields of the terminal card. */
+private enum class TerminalField(val label: String) {
+    Host("主机"),
+    Port("端口"),
+    User("用户名"),
+    Password("密码"),
 }

@@ -149,6 +149,7 @@ public fun EditorScreen(
     var editor by remember { mutableStateOf<CodeEditor?>(null) }
     var showSidebar by rememberSaveable { mutableStateOf(startWithSidebar) }
     var showSettings by rememberSaveable { mutableStateOf(false) }
+    var showTerminal by rememberSaveable { mutableStateOf(false) }
     var reloadToken by remember { mutableStateOf(0) }
     var searchOpen by rememberSaveable { mutableStateOf(false) }
     var replaceVisible by rememberSaveable { mutableStateOf(false) }
@@ -162,6 +163,15 @@ public fun EditorScreen(
     var cursorColumn by remember { mutableStateOf(1) }
     var pending by remember { mutableStateOf<FileAction?>(null) }
     var selectedPaths by remember { mutableStateOf<Set<String>>(emptySet()) }
+
+    // Remember what was actually opened so the empty state can offer it back.
+    LaunchedEffect(state.activePath) {
+        val path = state.activePath ?: return@LaunchedEffect
+        if (settings.recentFiles.firstOrNull() == path) return@LaunchedEffect
+        controller.setSettings(
+            settings.copy(recentFiles = listOf(path) + settings.recentFiles.filter { it != path }),
+        )
+    }
     LaunchedEffect(searchOpen, searchQuery, searchTick, editor) {
         val target = editor ?: return@LaunchedEffect
         if (!searchOpen) return@LaunchedEffect
@@ -210,6 +220,19 @@ public fun EditorScreen(
             onPick = { directory ->
                 folderPicker = false
                 onWorkspaceChange(directory.path)
+            },
+            modifier = modifier,
+        )
+        return
+    }
+
+    if (showTerminal) {
+        TerminalScreen(
+            settings = settings,
+            onBack = { showTerminal = false },
+            onOpenSettings = {
+                showTerminal = false
+                showSettings = true
             },
             modifier = modifier,
         )
@@ -300,6 +323,7 @@ public fun EditorScreen(
             expanded = showSidebar,
             palette = palette,
             onToggle = { showSidebar = !showSidebar },
+            onOpenTerminal = { showTerminal = true },
             onOpenSettings = { showSettings = true },
         )
 
@@ -415,7 +439,11 @@ public fun EditorScreen(
                     EmptyState(
                         palette = palette,
                         root = currentDir,
+                        recentFiles = settings.recentFiles,
                         onOpen = { controller.open(it) },
+                        onOpenRecent = { path ->
+                            runCatching { LocalFileSource(path) }.getOrNull()?.let { controller.open(it) }
+                        },
                     )
                 } else {
                     CodeSurface(
@@ -567,6 +595,7 @@ private fun ActivityBar(
     expanded: Boolean,
     palette: EditorPalette,
     onToggle: () -> Unit,
+    onOpenTerminal: () -> Unit,
     onOpenSettings: () -> Unit,
 ) {
     Column(
@@ -591,6 +620,13 @@ private fun ActivityBar(
         }
 
         Spacer(Modifier.weight(1f))
+
+        Box(
+            modifier = Modifier.fillMaxWidth().height(40.dp).clickable(onClick = onOpenTerminal),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(text = ">_", color = palette.textMuted, fontSize = 12.sp)
+        }
 
         Box(
             modifier = Modifier.fillMaxWidth().height(40.dp).clickable(onClick = onOpenSettings),
@@ -1119,7 +1155,9 @@ private fun CodeSurface(
 private fun EmptyState(
     palette: EditorPalette,
     root: FileSource,
+    recentFiles: List<String>,
     onOpen: (FileSource) -> Unit,
+    onOpenRecent: (String) -> Unit,
 ) {
     var files by remember(root) { mutableStateOf<List<FileSource>>(emptyList()) }
 
@@ -1137,6 +1175,49 @@ private fun EmptyState(
         Text(text = "Xed Lite", color = palette.text.copy(alpha = 0.5f), fontSize = 22.sp)
         Spacer(Modifier.height(6.dp))
         Text(text = "从左侧资源管理器选择文件，或点下面任意文件开始编辑", color = palette.textMuted, fontSize = 11.sp)
+
+        if (recentFiles.isNotEmpty()) {
+            Spacer(Modifier.height(22.dp))
+            Column(Modifier.fillMaxWidth()) {
+                Text(text = "最近打开", color = palette.textMuted, fontSize = 10.sp)
+                Spacer(Modifier.height(4.dp))
+
+                recentFiles.take(6).forEach { path ->
+                    val name = path.substringAfterLast('/')
+                    val parent = path.substringBeforeLast('/', "").substringAfterLast('/')
+
+                    Row(
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .clickable { onOpenRecent(path) }
+                                .padding(horizontal = 6.dp, vertical = 7.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = name,
+                            color = palette.text,
+                            fontSize = 12.sp,
+                            fontFamily = FontFamily.Monospace,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false),
+                        )
+
+                        if (parent.isNotEmpty()) {
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                text = parent,
+                                color = palette.textMuted,
+                                fontSize = 9.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                }
+            }
+        }
 
         if (files.isNotEmpty()) {
             Spacer(Modifier.height(22.dp))
