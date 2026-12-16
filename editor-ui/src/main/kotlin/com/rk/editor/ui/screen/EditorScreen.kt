@@ -735,7 +735,7 @@ private fun SelectionHeader(
                     enabled = single != null,
                     onClick = {
                         menuOpen = false
-                        single?.let(onRename)
+                        single?.let { row -> onRename(row.source) }
                     },
                 )
                 DropdownMenuItem(
@@ -743,7 +743,7 @@ private fun SelectionHeader(
                     enabled = single != null && single.isDirectory,
                     onClick = {
                         menuOpen = false
-                        single?.let(onNewFileHere)
+                        single?.let { row -> onNewFileHere(row.source) }
                     },
                 )
                 DropdownMenuItem(
@@ -831,7 +831,7 @@ private fun FileRow(
                                 else -> onOpen(row.source)
                             }
                         },
-                        onLongClick = { if (selecting) onToggleSelection() else onEnterSelection() },
+                        onLongClick = { if (selecting) menuOpen = true else onEnterSelection() },
                     )
                     .padding(start = 4.dp + TREE_INDENT * row.depth, end = 8.dp, top = 5.dp, bottom = 5.dp),
             verticalAlignment = Alignment.CenterVertically,
