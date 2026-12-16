@@ -161,6 +161,7 @@ public fun EditorScreen(
     var cursorLine by remember { mutableStateOf(1) }
     var cursorColumn by remember { mutableStateOf(1) }
     var pending by remember { mutableStateOf<FileAction?>(null) }
+    var selectedPaths by remember { mutableStateOf<Set<String>>(emptySet()) }
     LaunchedEffect(searchOpen, searchQuery, searchTick, editor) {
         val target = editor ?: return@LaunchedEffect
         if (!searchOpen) return@LaunchedEffect
@@ -325,6 +326,16 @@ public fun EditorScreen(
                 onNewDirectory = { pending = FileAction.CreateDirectory(it) },
                 onRename = { pending = FileAction.Rename(it) },
                 onDelete = { pending = FileAction.Delete(it) },
+                selectedPaths = selectedPaths,
+                onEnterSelection = { path -> selectedPaths = setOf(path) },
+                onToggleSelection = { path ->
+                    selectedPaths = if (path in selectedPaths) selectedPaths - path else selectedPaths + path
+                },
+                onCancelSelection = { selectedPaths = emptySet() },
+                onDeleteSelected = { targets ->
+                    if (targets.isNotEmpty()) pending = FileAction.DeleteMany(targets)
+                },
+                onSelectAll = { selectedPaths = rows.map { it.path }.toSet() },
             )
 
             Box(Modifier.width(1.dp).fillMaxHeight().background(palette.border))
@@ -524,6 +535,24 @@ public fun EditorScreen(
                     pending = null
                     controller.close(action.target.path)
                     action.target.delete()
+                    selectedPaths = selectedPaths - action.target.path
+                    refreshToken++
+                },
+            )
+
+        is FileAction.DeleteMany ->
+            ConfirmDialog(
+                title = "删除 ${action.targets.size} 项",
+                message = "确定要删除选中的 ${action.targets.size} 项吗？文件夹会连同内部文件一起删除，此操作不可撤销。",
+                palette = palette,
+                onDismiss = { pending = null },
+                onConfirm = {
+                    pending = null
+                    action.targets.forEach { target ->
+                        controller.close(target.path)
+                        target.delete()
+                    }
+                    selectedPaths = emptySet()
                     refreshToken++
                 },
             )
@@ -588,8 +617,28 @@ private fun Sidebar(
     onNewDirectory: (FileSource) -> Unit,
     onRename: (FileSource) -> Unit,
     onDelete: (FileSource) -> Unit,
+    selectedPaths: Set<String>,
+    onEnterSelection: (String) -> Unit,
+    onToggleSelection: (String) -> Unit,
+    onCancelSelection: () -> Unit,
+    onDeleteSelected: (List<FileSource>) -> Unit,
+    onSelectAll: () -> Unit,
 ) {
+    val selecting = selectedPaths.isNotEmpty()
+    val selectedRows = rows.filter { it.path in selectedPaths }
     Column(Modifier.width(width).fillMaxHeight().background(palette.sidebar)) {
+        if (selecting) {
+            SelectionHeader(
+                selectedCount = selectedRows.size,
+                selectedRows = selectedRows,
+                palette = palette,
+                onCancel = onCancelSelection,
+                onDelete = { onDeleteSelected(selectedRows.map { row -> row.source }) },
+                onRename = onRename,
+                onNewFileHere = onNewFile,
+                onSelectAll = onSelectAll,
+            )
+        } else {
         Row(
             modifier = Modifier.fillMaxWidth().padding(start = 10.dp, end = 4.dp, top = 6.dp, bottom = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -609,18 +658,100 @@ private fun Sidebar(
                 Text(text = "\u21BB", color = palette.textMuted, fontSize = 11.sp)
             }
         }
+        }
 
         LazyColumn(Modifier.fillMaxSize()) {
             items(items = rows, key = { it.path }) { row ->
                 FileRow(
                     row = row,
                     active = row.path == activePath,
+                    selected = row.path in selectedPaths,
+                    selecting = selecting,
                     palette = palette,
                     onToggle = { onToggleDirectory(row.path) },
                     onOpen = onOpen,
                     onRename = onRename,
                     onNewFileHere = onNewFile,
                     onDelete = onDelete,
+                    onEnterSelection = { onEnterSelection(row.path) },
+                    onToggleSelection = { onToggleSelection(row.path) },
+                )
+            }
+        }
+    }
+}
+
+/** Compact toolbar that replaces the explorer header while rows are selected. */
+@Composable
+private fun SelectionHeader(
+    selectedCount: Int,
+    selectedRows: List<TreeRow>,
+    palette: EditorPalette,
+    onCancel: () -> Unit,
+    onDelete: () -> Unit,
+    onRename: (FileSource) -> Unit,
+    onNewFileHere: (FileSource) -> Unit,
+    onSelectAll: () -> Unit,
+) {
+    var menuOpen by remember { mutableStateOf(false) }
+    val single = selectedRows.singleOrNull()
+
+    Row(
+        modifier = Modifier.fillMaxWidth().height(32.dp).padding(start = 6.dp, end = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            modifier = Modifier.size(22.dp).clickable(onClick = onCancel),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(text = "\u2715", color = palette.textMuted, fontSize = 12.sp)
+        }
+
+        Text(
+            text = "已选 $selectedCount",
+            color = palette.accent,
+            fontSize = 10.sp,
+            modifier = Modifier.weight(1f),
+        )
+
+        Box(
+            modifier = Modifier.size(22.dp).clickable(onClick = onDelete),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(text = "\u232B", color = palette.error, fontSize = 12.sp)
+        }
+
+        Box {
+            Box(
+                modifier = Modifier.size(22.dp).clickable { menuOpen = true },
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(text = "\u22EF", color = palette.textMuted, fontSize = 13.sp)
+            }
+
+            DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                DropdownMenuItem(
+                    text = { Text(text = "重命名", fontSize = 12.sp) },
+                    enabled = single != null,
+                    onClick = {
+                        menuOpen = false
+                        single?.let(onRename)
+                    },
+                )
+                DropdownMenuItem(
+                    text = { Text(text = "在此新建文件", fontSize = 12.sp) },
+                    enabled = single != null && single.isDirectory,
+                    onClick = {
+                        menuOpen = false
+                        single?.let(onNewFileHere)
+                    },
+                )
+                DropdownMenuItem(
+                    text = { Text(text = "全选", fontSize = 12.sp) },
+                    onClick = {
+                        menuOpen = false
+                        onSelectAll()
+                    },
                 )
             }
         }
@@ -668,12 +799,16 @@ private fun AddMenuButton(
 private fun FileRow(
     row: TreeRow,
     active: Boolean,
+    selected: Boolean,
+    selecting: Boolean,
     palette: EditorPalette,
     onToggle: () -> Unit,
     onOpen: (FileSource) -> Unit,
     onRename: (FileSource) -> Unit,
     onNewFileHere: (FileSource) -> Unit,
     onDelete: (FileSource) -> Unit,
+    onEnterSelection: () -> Unit,
+    onToggleSelection: () -> Unit,
 ) {
     var menuOpen by remember { mutableStateOf(false) }
 
@@ -681,15 +816,34 @@ private fun FileRow(
         Row(
             modifier =
                 Modifier.fillMaxWidth()
-                    .background(if (active) palette.tabActive else Color.Transparent)
+                    .background(
+                        when {
+                            selected -> palette.selection
+                            active -> palette.tabActive
+                            else -> Color.Transparent
+                        },
+                    )
                     .combinedClickable(
-                        onClick = { if (row.isDirectory) onToggle() else onOpen(row.source) },
-                        onLongClick = { menuOpen = true },
+                        onClick = {
+                            when {
+                                selecting -> onToggleSelection()
+                                row.isDirectory -> onToggle()
+                                else -> onOpen(row.source)
+                            }
+                        },
+                        onLongClick = { if (selecting) onToggleSelection() else onEnterSelection() },
                     )
                     .padding(start = 4.dp + TREE_INDENT * row.depth, end = 8.dp, top = 5.dp, bottom = 5.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            if (row.isDirectory) {
+            if (selecting) {
+                Text(
+                    text = if (selected) "\u2713" else "\u25CB",
+                    color = if (selected) palette.accent else palette.textMuted,
+                    fontSize = 11.sp,
+                    modifier = Modifier.width(12.dp),
+                )
+            } else if (row.isDirectory) {
                 Text(
                     text = if (row.expanded) "\u25BE" else "\u25B8",
                     color = palette.textMuted,
@@ -1167,6 +1321,7 @@ private sealed interface FileAction {
     data class Rename(val target: FileSource) : FileAction
 
     data class Delete(val target: FileSource) : FileAction
+    data class DeleteMany(val targets: List<FileSource>) : FileAction
 }
 
 /** Asks for a single plain name; used for both creating and renaming. */
