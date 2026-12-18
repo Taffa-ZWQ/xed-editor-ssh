@@ -24,35 +24,25 @@ dependencyResolutionManagement {
     }
 }
 
-include(":app", ":core:main", ":core:components", ":core:resources")
+// Xed Lite builds only the editor core, its Compose UI and the lite app.
+//
+// The full Xed tree (features/terminal, terminal-emulator, proot, ...) is kept in
+// the repository but left out of the settings graph: those modules run CMake and
+// request NDK 28.2 at configuration time, which is what made every lite build
+// depend on a working NDK download even though no native code is shipped here.
+// Re-add them (and their toolchain) when they are actually ported over.
 include(":editor-core")
 include(":editor-ui")
 include(":app-lite")
-
-include(":features:terminal", ":features:store", ":features:extensions", ":features:runner", ":features:git", ":features:ssh")
-
-include(":baselineprofile", ":benchmark", ":benchmark2")
-
-// Termux terminal emulator/view are built from the in-tree sources with NDK 28
-// (16 KB page size aligned) instead of the prebuilt JitPack AARs, whose
-// libtermux.so was only 4 KB (0x1000) aligned and failed the Android 15+
-// 16 KB page size requirement.
-include(":terminal-emulator", ":terminal-view")
-
-include(":features:terminal:proot")
-include(":features:terminal:link2symlink")
-include(":features:terminal:xed-cli")
-
 
 if (!file("soraX/settings.gradle.kts").exists()) {
     throw GradleException(
         """
         The 'soraX' submodule is missing or empty.
-
         Please run:
             git submodule update --init --recursive
         """
-            .trimIndent()
+            .trimIndent(),
     )
 }
 
@@ -80,4 +70,3 @@ includeBuild("soraX") {
         substitute(module("soraX:oniguruma-native")).using(project(":oniguruma-native"))
     }
 }
-include(":features:ai")
